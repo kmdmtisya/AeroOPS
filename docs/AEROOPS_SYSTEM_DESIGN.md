@@ -54,6 +54,8 @@ Every operational row carries `tenant_id`, `created_at`, `updated_at`, `source_s
 
 Keep raw feed payloads separately with restricted access and retention. PII is excluded from the MVP unless a specific workflow, lawful basis, and access policy require it. Flights can have repeated legs and reassigned stands; record history rather than overwriting provenance.
 
+**Implemented vs. target data model (as of Phase 6):** the *target* model above includes fields the current implementation does not yet capture — `Stand`'s compatibility metadata, `Incident`'s severity, and any aircraft-type field on `FlightLeg` or `Stand`. The web portal (§5a) surfaces these gaps explicitly in its UI rather than defaulting them to a placeholder value. `Task`'s target "owner organization" field is also not yet implemented — tasks are tracked by sequence and completion only, with no stored dependency graph between them (the portal's turnaround view renders a visual grouping around this limitation, not a claim that one exists in the data).
+
 ## 5. State and event contracts
 
 Inbound event envelope: `event_id`, `tenant_id`, `source`, `event_type`, `schema_version`, `occurred_at`, `received_at`, `correlation_id`, `payload`. Validate required fields, source authentication, tenant mapping and time semantics. Persist raw input, deduplicate using source/event ID, normalize, update state transactionally, emit an outbox event and acknowledge. Malformed or conflicting input enters a review queue with reason; replay is idempotent.
@@ -61,6 +63,42 @@ Inbound event envelope: `event_id`, `tenant_id`, `source`, `event_type`, `schema
 Typical milestone flow: scheduled → inbound update → on-block → disembark/unload/service tasks → boarding/loading → ready → off-block. Task order is configurable and concurrent, and each milestone distinguishes expected, estimated and actual time. Never infer actual completion solely from forecast. Late or corrected events may revise projections while retaining revision history. Stand conflicts compare time windows and compatibility; controller resolves them in an authorized workflow.
 
 Example endpoints (tenant resolved from authenticated context, never trusted from the request alone): `GET /v1/flights?from=&to=`, `GET /v1/flights/{id}`, `GET /v1/stands/occupancy`, `POST /v1/turnarounds/{id}/tasks/{taskId}/updates`, `POST /v1/incidents`, `GET /v1/events/{id}/lineage`. Mutations use idempotency keys and optimistic version checks. Streaming dashboard changes may use server-sent events or WebSocket with reauthorization.
+
+**Implemented endpoints (as of Phase 6)** — the actual current surface, narrower than the illustrative list above and without a streaming transport (the web client instead uses polling at a user-configurable interval, defaulting to 10s): `GET /v1/airport`, `GET|POST /v1/flights`[`/{id}`[`/risk`|`/turnarounds`|`/stand-assignments`|`/audit`]], `GET /v1/stands`, `GET|POST /v1/stands/board`[`?date=`]|`/stand-assignments`, `GET /v1/stands/{id}/assignments`, `GET|POST /v1/incidents`[`/{id}/assign`|`/resolve`], `GET|POST /v1/turnarounds`[`/{id}`[`/tasks/{taskId}/complete`]], `POST /v1/ingest/events`. Every GET is unrestricted beyond authentication (read access does not vary by role in this implementation); mutating endpoints carry `@PreAuthorize` role checks per `AEROOPS_EXECUTION_PLAN_PHASE4.md` Step 4.2's documented matrix.
+
+## 5a. Web portal (implemented, Phase 6)
+
+`apps/web` is a React 18 + TypeScript + Vite single-page application, styled with Tailwind CSS and Recharts, served by the `web` container's nginx (which also reverse-proxies `/v1/` to the API — see `infra/docker-compose.yml`). It is the one implementation of the "AOCC web" box in §2's component diagram; there is no separate mobile-web client (see §8/§9's open-question list — mobile task updates remain unbuilt).
+
+**Shell:** collapsible sidebar (permanent column at `sm:` and above, off-canvas overlay drawer below it) exposing role-filtered navigation; header with the signed-in user's one authorized airport (name/IATA, no switcher — the tenancy model binds exactly one tenant per JWT), global flight search, an airport-local clock with a persisted UTC-display toggle, a configurable polling interval, a connection-status indicator, and theme (light/dark) control.
+
+**Routes:** `/overview`, `/flights`, `/flights/:id` (tabbed: Summary/Turnaround/Stand/Incidents/Audit), `/stands`, `/turnarounds`, `/incidents`, `/analytics`, `/copilot`, `/admin` (tenant-admin only), `/roadmap`.
+
+**Data flow:** every page reads exclusively from the governed REST API listed in §5's "Implemented endpoints" note, polled at the user's configured interval (default 10s) — there is no WebSocket/SSE transport despite §5's "may use" language; React Query provides request de-duplication and caching. Mutations (incident create/assign/resolve, stand assignment, turnaround task completion) call the existing endpoints unchanged and surface their existing optimistic-concurrency/conflict responses to the user rather than retrying silently. Cached data is held in-memory only (React Query's default cache, not persisted storage) and is implicitly scoped to the signed-in user's single tenant for the lifetime of the page.
+
+**Authorization UX:** the frontend decodes the access token's `realm_access.roles` claim client-side, without signature verification, purely to decide what to render (role-gated nav items, tabs, and mutation controls) — the API's own `@PreAuthorize` checks remain the actual authorization boundary, exactly as documented for the pre-portal frontend.
+
+## 5b. Second real-data provider: FlightAware AeroAPI + turnaround pairing (Phase 7)
+
+A second, parallel, opt-in flight-data provider — `com.aeroops.feed.flightaware`, disabled by default — adds airline name, aircraft registration/type, origin/destination terminal and gate, and OFF (takeoff)/ON (landing) milestones that neither `SimulatedFeedScheduler` nor the OpenSky adapter (§5a's sibling, Phase 6 Step 6.7) carry. See `docs/AEROOPS_EXECUTION_PLAN_PHASE7.md` for full detail, including the standing caveat repeated throughout that package's code: FlightAware's real API reference is login-gated, so the request/response shapes here are an explicitly unverified, best-effort hypothesis until a real key is supplied and `FlightAwareLiveSmokeTest` is run against live traffic.
+
+**Provider abstraction:** a new provider-agnostic `ProviderFlightRecord` sits between each provider's own raw record type and `FlightEventPayload`, so a future third provider needs only its own client + mapper, never touching the domain model or UI.
+
+**Gate/terminal modeling decision:** FlightAware's gate/terminal data is stored as flight-level fields only (`FlightLeg.originGate`/`destinationGate`/`originTerminal`/`destinationTerminal`) with no link to `Stand`/`StandAssignment`. A flight's reported gate and its assigned stand remain two independently-tracked facts.
+
+**Turnaround pairing** is a new domain concept: `TurnaroundPairingService` proposes (never auto-confirms) a link between an inbound and a subsequent outbound flight of the same aircraft registration, at the same airport, within a configurable interval. A human confirms, rejects, or unlinks a proposal via `GET/POST /v1/turnaround-pairings...`; confirming only creates the same `PENDING` task shell the existing manual "Start turnaround" action already creates. Actual turnaround duration is computed only once both flights have a recorded actual on/off-block time — otherwise the API names the specific missing piece rather than returning a blank or fabricated value.
+
+**Field-ownership guard:** `FlightLeg.applyProviderUpdate` skips any field named in a new `locked_fields` column before writing it — the mechanism for a future manual-correction feature to stop a feed from silently overwriting a human correction. No correction UI exists yet; this is infrastructure only.
+
+## 5c. DXB Live Flight Operations Dashboard (Phase 8)
+
+A new route (`/live`), new backend aggregate endpoint (`GET /v1/dashboard/flight-ops`, `com.aeroops.flightops`), and a small static airport reference table (`com.aeroops.airport.reference`, ~130 ICAO codes) — see `docs/AEROOPS_EXECUTION_PLAN_PHASE8.md` for the exact formulas (A15/D15 OTP, signed delay buckets, hourly traffic, route/city rankings, operational exceptions) and known coverage limits.
+
+**Computation location:** every metric is computed server-side in `FlightOpsMetricsService` (a plain class with no Spring/DB dependency, same convention as `com.aeroops.risk.RiskScorer`), unit-tested against the exact boundary conditions a punctuality metric needs (the 15-minute threshold, zero-denominator, cancelled/diverted exclusion, midnight cohort assignment) — not computed client-side the way the pre-existing `/analytics` page's metrics are.
+
+**No new live-data transport:** the dashboard polls `GET /v1/dashboard/flight-ops` at the same configurable interval every other page uses; that endpoint reads only already-ingested `flight_leg` rows from Postgres, never calling OpenSky/FlightAware per viewer request — "every viewer shares the same synchronized data" is satisfied by this shared, cheap aggregate, not a new SSE/WebSocket mechanism (none exists anywhere in this codebase).
+
+**Frontend additions:** `TrafficByHourChart`/`DelayDistributionChart`/`RouteInsightsChart` (Recharts `BarChart`, same pattern as existing charts) and `PunctualityTrendChart` — this project's first Recharts `LineChart`, rendering a missing OTP value as a genuine gap (`connectNulls={false}`) rather than a fabricated zero. A new `FlightDetailDrawer` (read-only slide-over) is distinct from the existing tabbed `/flights/:id` page — it never performs a mutation, linking out to the full page for that instead. `theme.tsx` gained a persisted, live-tracking `"system"` mode (previously only read once at initial load) to satisfy this phase's "dark, light and system themes" requirement.
 
 ## 6. Security and tenancy
 

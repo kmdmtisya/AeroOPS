@@ -78,6 +78,18 @@ class TurnaroundServiceTest {
     }
 
     @Test
+    void createForFlight_isIdempotent_secondCallReturnsSameTurnaroundWithoutDuplicatingTasks() {
+        Turnaround first = turnaroundService.createForFlight(flightLegId);
+        int taskCountAfterFirst = taskRepository.findByTurnaroundIdAndTenantIdOrderBySequenceAsc(first.getId(), TENANT).size();
+
+        Turnaround second = turnaroundService.createForFlight(flightLegId);
+
+        assertThat(second.getId()).isEqualTo(first.getId());
+        int taskCountAfterSecond = taskRepository.findByTurnaroundIdAndTenantIdOrderBySequenceAsc(second.getId(), TENANT).size();
+        assertThat(taskCountAfterSecond).isEqualTo(taskCountAfterFirst);
+    }
+
+    @Test
     void completingTasksOutOfOrder_retainsAllRevisions() {
         Turnaround turnaround = turnaroundService.createForFlight(flightLegId);
 

@@ -23,6 +23,12 @@ public class Turnaround {
     @Column(name = "template_name", nullable = false)
     private String templateName;
 
+    /** Set only when this turnaround was created by confirming a TurnaroundPairing (see
+     * TurnaroundPairingService) — null for the pre-existing manual "Start turnaround" flow,
+     * which has no pairing to reference. */
+    @Column(name = "pairing_id")
+    private UUID pairingId;
+
     protected Turnaround() {
         // JPA
     }
@@ -36,6 +42,14 @@ public class Turnaround {
 
     public static Turnaround create(String tenantId, UUID flightId, String templateName) {
         return new Turnaround(UUID.randomUUID(), tenantId, flightId, templateName);
+    }
+
+    public void setPairingId(UUID pairingId) {
+        this.pairingId = pairingId;
+    }
+
+    public UUID getPairingId() {
+        return pairingId;
     }
 
     public UUID getId() {

@@ -25,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -56,6 +58,8 @@ class CrossTenantAuthorizationTest {
 
     private UUID tenantBFlightId;
     private UUID tenantBIncidentId;
+    private UUID tenantBStandId;
+    private UUID tenantBPairingId;
 
     @BeforeEach
     void seedTwoTenantsWithResourcesOwnedByTenantB() {
@@ -64,6 +68,9 @@ class CrossTenantAuthorizationTest {
 
         tenantBFlightId = seedFlight(TENANT_B, "XT-EXT-1");
         tenantBIncidentId = seedIncident(TENANT_B, tenantBFlightId);
+        tenantBStandId = seedStand(TENANT_B);
+        UUID tenantBOutboundFlightId = seedFlight(TENANT_B, "XT-EXT-2");
+        tenantBPairingId = seedPairing(TENANT_B, tenantBFlightId, tenantBOutboundFlightId);
     }
 
     @Test
@@ -108,6 +115,72 @@ class CrossTenantAuthorizationTest {
         assertThat(stillOwnedByTenantB.getStatus()).isEqualTo(Incident.STATUS_OPEN);
     }
 
+    @Test
+    void getFlightAudit_asOtherTenant_returnsNotFound() throws Exception {
+        mockMvc.perform(get("/v1/flights/{id}/audit", tenantBFlightId).with(tenantAViewer()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getFlightStandAssignments_asOtherTenant_returnsNotFoundShapedEmptyList() throws Exception {
+        // This endpoint (like GET /v1/flights/{id}/turnarounds would if it listed rather
+        // than fetched-one) returns an empty list rather than 404 for an unknown id, since
+        // "no assignments for this flight" and "flight not in my tenant" look identical at
+        // this query shape — no row from another tenant is ever returned either way, which
+        // is the actual isolation guarantee this test proves.
+        mockMvc.perform(get("/v1/flights/{id}/stand-assignments", tenantBFlightId).with(tenantAViewer()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    void getStandAssignments_asOtherTenant_returnsNotFound() throws Exception {
+        mockMvc.perform(get("/v1/stands/{id}/assignments", tenantBStandId).with(tenantAViewer()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void confirmTurnaroundPairing_asOtherTenant_returnsNotFound() throws Exception {
+        mockMvc.perform(post("/v1/turnaround-pairings/{id}/confirm", tenantBPairingId).with(tenantAController()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectTurnaroundPairing_asOtherTenant_returnsNotFound() throws Exception {
+        mockMvc.perform(post("/v1/turnaround-pairings/{id}/reject", tenantBPairingId).with(tenantAController()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unlinkTurnaroundPairing_asOtherTenant_returnsNotFound() throws Exception {
+        mockMvc.perform(post("/v1/turnaround-pairings/{id}/unlink", tenantBPairingId).with(tenantAController()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listTurnaroundPairings_asOtherTenant_returnsNoRowsFromTenantB() throws Exception {
+        mockMvc.perform(get("/v1/turnaround-pairings").with(tenantAViewer()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    void flightOpsDashboard_asOtherTenant_neverCountsTenantBsFlights() throws Exception {
+        // Tenant A has zero flights of its own, but tenant B (seeded in @BeforeEach) has
+        // two. If tenant scoping on the new aggregate endpoint ever regressed to a global
+        // query, sourceSystemsPresent would show tenant B's "SIMULATOR" entries even
+        // though tenant A ingested nothing — tenant_id is always resolved from
+        // TenantContext here, never a request param, same rule as every other controller.
+        mockMvc.perform(get("/v1/dashboard/flight-ops")
+                        .param("direction", "ALL")
+                        .with(tenantAViewer()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.sourceSystemsPresent").isEmpty())
+                .andExpect(jsonPath("$.kpis.scheduledArrivals").value(0))
+                .andExpect(jsonPath("$.kpis.scheduledDepartures").value(0));
+    }
+
     private RequestPostProcessor tenantAViewer() {
         return jwt().jwt(builder -> builder.claim("tenant_id", TENANT_A))
                 .authorities(new SimpleGrantedAuthority("ROLE_VIEWER"));
@@ -135,6 +208,30 @@ class CrossTenantAuthorizationTest {
                 .setParameter(2, tenantId)
                 .setParameter(3, externalId)
                 .setParameter(4, LocalDate.of(2026, 9, 29))
+                .executeUpdate();
+        return id;
+    }
+
+    private UUID seedStand(String tenantId) {
+        UUID id = UUID.randomUUID();
+        entityManager.createNativeQuery(
+                "INSERT INTO stand (id, tenant_id, code, terminal) VALUES (?1, ?2, 'XT-A1', 'T1')")
+                .setParameter(1, id)
+                .setParameter(2, tenantId)
+                .executeUpdate();
+        return id;
+    }
+
+    private UUID seedPairing(String tenantId, UUID inboundFlightId, UUID outboundFlightId) {
+        UUID id = UUID.randomUUID();
+        entityManager.createNativeQuery(
+                "INSERT INTO turnaround_pairing (id, tenant_id, inbound_flight_id, outbound_flight_id, " +
+                        "aircraft_registration, airport_icao, status) " +
+                        "VALUES (?1, ?2, ?3, ?4, 'XT-REG', 'XTST', 'PROPOSED')")
+                .setParameter(1, id)
+                .setParameter(2, tenantId)
+                .setParameter(3, inboundFlightId)
+                .setParameter(4, outboundFlightId)
                 .executeUpdate();
         return id;
     }

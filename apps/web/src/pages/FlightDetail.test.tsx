@@ -1,9 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import FlightDetail from "./FlightDetail";
-import { renderWithProviders } from "./test-utils";
-import type { FlightView, RiskView } from "./types";
+import { renderWithProviders } from "../test-utils";
+import type { FlightView, RiskView } from "../types";
 
 const sampleFlight: FlightView = {
   id: "f1",
@@ -21,6 +21,26 @@ const sampleFlight: FlightView = {
   lifecycle: "SCHEDULED",
   sourceSystem: "SIMULATED_AOCC",
   updatedAt: new Date().toISOString(),
+  airlineName: null,
+  airlineIata: null,
+  airlineIcao: null,
+  callsign: null,
+  codeshares: [],
+  aircraftRegistration: null,
+  aircraftType: null,
+  originTerminal: null,
+  destinationTerminal: null,
+  originGate: null,
+  destinationGate: null,
+  scheduledTakeoff: null,
+  estimatedTakeoff: null,
+  actualTakeoff: null,
+  scheduledLanding: null,
+  estimatedLanding: null,
+  actualLanding: null,
+  providerStatus: null,
+  cancelled: false,
+  diverted: false,
 };
 
 const sampleRisk: RiskView = {
@@ -54,7 +74,13 @@ describe("FlightDetail", () => {
         if (url === "/v1/incidents") {
           return new Response(JSON.stringify([]), { status: 200 });
         }
-        if (url.startsWith("/v1/stands/board")) {
+        if (url === "/v1/flights/f1/stand-assignments") {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url === "/v1/flights/f1/audit") {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url === "/v1/turnaround-pairings") {
           return new Response(JSON.stringify([]), { status: 200 });
         }
         throw new Error(`Unexpected fetch: ${url}`);
@@ -75,7 +101,8 @@ describe("FlightDetail", () => {
     );
 
     await waitFor(() => expect(screen.getByText(/SA100/)).toBeInTheDocument());
-    expect(screen.getByText("No turnaround started yet.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turnaround" }));
+    await waitFor(() => expect(screen.getByText("No turnaround started yet.")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /start turnaround/i })).toBeInTheDocument();
   });
 

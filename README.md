@@ -5,11 +5,24 @@ proposal (`AEROOPS_SOLUTION_INTENT.md`, `AEROOPS_PROJECT_PLAN.md`,
 `AEROOPS_SYSTEM_DESIGN.md`, `AEROOPS_IMPLEMENTATION_PLAN.md`) and the working
 checklist in `docs/AEROOPS_DEVELOPMENT_ROADMAP.md`.
 
-This repository currently implements the **Phase 2 — Platform foundation** walking
-skeleton: a tenant-isolated, OIDC-authenticated API backed by PostgreSQL, and a web
-client that renders a flight board from it. All data is synthetic. No live feed,
-stand/turnaround business logic, or writeback exists yet — see the roadmap for what
-comes next.
+This repository implements roadmap Phases 2–5 (tenant-isolated OIDC-authenticated
+API, flight/stand/turnaround/incident operational core, rule-based delay risk,
+cross-tenant security and failure testing — see `docs/AEROOPS_EXECUTION_PLAN*.md`)
+plus a Phase 6 web portal: a themed, chart-rich AOCC single-page app covering
+Operations Overview, Flights, Gates & Stands, Aircraft Turnaround, Incidents &
+Exceptions, Analytics & Reports, and (as an explicit "not available" state) an AI
+Operations Copilot gated on a security review that has not happened. See
+`docs/AEROOPS_EXECUTION_PLAN_PHASE6.md` for the portal's own detail.
+
+Flight data is either fully synthetic (`SimulatedFeedScheduler`, dev-only) or, when
+explicitly enabled, pulled from OpenSky Network's real public flight-tracking data
+for one pilot airport (Dubai/OMDB — see `com.aeroops.feed.opensky` and
+`docs/AEROOPS_EXECUTION_PLAN_PHASE6.md` Step 6.7). Neither is an approved
+operational partner feed, and stand/turnaround/incident data is always synthetic
+regardless of which flight source is active — a persistent "Demo data" banner in
+the web client says so; check each flight's own Source field for per-record
+provenance. No external writeback exists; G0/G1 business approval and an external
+security review have not happened. See the roadmap for what comes next.
 
 ## Layout
 

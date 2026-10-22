@@ -40,6 +40,12 @@ aeroops:
     task-overdue-minutes: 10
     incident-signal-enabled: true
     stand-override-signal-enabled: true
+  # Dev-only Keycloak bypass — see SecurityConfig/DevAuthBypassFilter javadoc and
+  # docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.6. Hardcoded false here (base config,
+  # applies to every profile); only the "dev" profile block below may turn it on, and
+  # only via an explicit env var — never on by default even in dev.
+  dev-auth-bypass:
+    enabled: false
 ---
 spring:
   config:
@@ -57,7 +63,48 @@ aeroops:
   dev-seed:
     enabled: true
   simulated-feed:
-    enabled: true
+    # Overridable (was hardcoded true) so it can be turned off cleanly while the OpenSky
+    # feed below is on — running both at once mixes real DXB flights with fake SA2001-style
+    # ones under the same tenant, which docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.7
+    # recommends against.
+    enabled: ${SIMULATED_FEED_ENABLED:true}
     tenant-id: demo-airport
     source: SIMULATED_AOCC
     poll-interval-ms: 15000
+  # Dev/demo-only real-world flight-data adapter (OpenSky Network) — NOT the roadmap's
+  # "approved partner feed." See docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.7 for setup
+  # steps and the full list of what this feed can/cannot provide. Disabled, and with blank
+  # credentials, by default — enabling it with no client-id/secret just logs a warning once.
+  opensky-feed:
+    enabled: ${OPENSKY_ENABLED:false}
+    airport-icao: ${OPENSKY_AIRPORT_ICAO:OMDB}
+    tenant-id: demo-airport
+    source: OPENSKY_NETWORK
+    client-id: ${OPENSKY_CLIENT_ID:}
+    client-secret: ${OPENSKY_CLIENT_SECRET:}
+    # OpenSky's /flights/* data only changes once a day (overnight batch) — polling more
+    # often than this just burns credit quota for no benefit.
+    poll-interval-ms: 3600000
+  # Dev/demo-only real-world flight-data adapter (FlightAware AeroAPI) — a SECOND, parallel
+  # opt-in provider alongside opensky-feed above, NOT the roadmap's "approved partner feed."
+  # See docs/AEROOPS_EXECUTION_PLAN_PHASE7.md for the full writeup, including the standing
+  # caveat that the field mapping is an unverified hypothesis (FlightAware's real API
+  # reference is login-gated) and that AeroAPI, unlike OpenSky, is usage-billed with no free
+  # sandbox tier. Disabled, and with a blank api-key, by default — enabling with no key
+  # configured just logs a warning once and leaves the feed inactive.
+  flightaware-feed:
+    enabled: ${FLIGHTAWARE_ENABLED:false}
+    api-key: ${FLIGHTAWARE_API_KEY:}
+    airport-icao: ${FLIGHTAWARE_AIRPORT_ICAO:OMDB}
+    tenant-id: demo-airport
+    source: FLIGHTAWARE
+    poll-interval-ms: ${FLIGHTAWARE_POLL_INTERVAL_MS:3600000}
+    import-window-hours: ${FLIGHTAWARE_IMPORT_WINDOW_HOURS:24}
+    max-turnaround-interval-minutes: ${FLIGHTAWARE_MAX_TURNAROUND_INTERVAL_MINUTES:240}
+  dev-auth-bypass:
+    # Explicit env var, not hardcoded true — someone still has to opt in on a dev
+    # machine even with the dev profile active. Defaults to the base config's false.
+    enabled: ${DEV_AUTH_BYPASS:false}
+    tenant-id: demo-airport
+    actor: demo.controller
+    role: controller

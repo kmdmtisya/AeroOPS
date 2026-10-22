@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
-import { AuthProvider as OidcAuthProvider, useAuth as useOidcAuth } from "react-oidc-context";
+import {
+  AuthContext,
+  AuthProvider as OidcAuthProvider,
+  useAuth as useOidcAuth,
+  type AuthContextProps,
+} from "react-oidc-context";
 
 // Keycloak's KC_HOSTNAME (see infra/docker-compose.yml) pins every token's "iss" claim to
 // http://keycloak:8081/realms/aeroops regardless of which host:port a caller actually used to
@@ -37,7 +42,56 @@ const oidcConfig = {
   },
 };
 
+/**
+ * TEMPORARY, DEV-ONLY: when VITE_DEV_AUTH_BYPASS=true, skip the real Keycloak OIDC
+ * redirect entirely and present an already-authenticated fake session — for exercising
+ * the portal before/without the "keycloak" hosts-file entry being set up. Mirrors the
+ * backend's own aeroops.dev-auth-bypass flag (see SecurityConfig/DevAuthBypassFilter);
+ * the two are configured independently, so turning one on does NOT turn the other on —
+ * both must be enabled together for API calls to actually succeed under this bypass.
+ * Tracked in docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.6 to be removed/disabled once
+ * real login is confirmed working again.
+ */
+const DEV_AUTH_BYPASS_ENABLED = import.meta.env.VITE_DEV_AUTH_BYPASS === "true";
+
+function buildDevBypassAuthValue(): AuthContextProps {
+  const role = import.meta.env.VITE_DEV_AUTH_BYPASS_ROLE ?? "controller";
+  const username = import.meta.env.VITE_DEV_AUTH_BYPASS_USERNAME ?? "demo.controller";
+  // Same unsigned-JWT-shaped token test-utils.tsx already builds for fakeAuthContextValue
+  // — rolesFromAccessToken only ever base64-decodes the middle segment, no signature check.
+  const payload = { realm_access: { roles: [role] } };
+  const fakeAccessToken = `x.${btoa(JSON.stringify(payload))}.x`;
+
+  return {
+    isLoading: false,
+    isAuthenticated: true,
+    activeNavigator: undefined,
+    error: undefined,
+    settings: oidcConfig,
+    user: {
+      access_token: fakeAccessToken,
+      profile: { preferred_username: username, sub: username },
+    } as AuthContextProps["user"],
+    signinRedirect: async () => undefined,
+    signinPopup: async () => undefined as never,
+    signinSilent: async () => null,
+    signinResourceOwnerCredentials: async () => undefined as never,
+    signoutRedirect: async () => undefined,
+    signoutPopup: async () => undefined,
+    signoutSilent: async () => undefined,
+    querySessionStatus: async () => null,
+    revokeTokens: async () => undefined,
+    startSilentRenew: () => undefined,
+    stopSilentRenew: () => undefined,
+    removeUser: async () => undefined,
+    clearStaleState: async () => undefined,
+  } as unknown as AuthContextProps;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
+  if (DEV_AUTH_BYPASS_ENABLED) {
+    return <AuthContext.Provider value={buildDevBypassAuthValue()}>{children}</AuthContext.Provider>;
+  }
   return <OidcAuthProvider {...oidcConfig}>{children}</OidcAuthProvider>;
 }
 
@@ -65,4 +119,17 @@ export function canMutateIncidentsAndStands(roles: string[]): boolean {
 
 export function canCompleteTasks(roles: string[]): boolean {
   return canMutateIncidentsAndStands(roles) || roles.includes("handler");
+}
+
+/** Audit history is sensitive provenance data — restrict to roles with an operational
+ * or oversight reason to see it, mirroring the backend's own mutating-role set plus
+ * the dedicated auditor role. The API itself does not restrict this endpoint (no GET
+ * in this codebase carries @PreAuthorize), so this is a frontend-only visibility
+ * choice, not a security boundary the backend also enforces. */
+export function canViewAudit(roles: string[]): boolean {
+  return canMutateIncidentsAndStands(roles) || roles.includes("auditor");
+}
+
+export function canAdmin(roles: string[]): boolean {
+  return roles.includes("tenant-admin");
 }

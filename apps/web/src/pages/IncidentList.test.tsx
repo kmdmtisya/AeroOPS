@@ -1,8 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import IncidentList from "./IncidentList";
-import { renderWithProviders } from "./test-utils";
-import type { IncidentView } from "./types";
+import { renderWithProviders } from "../test-utils";
+import type { IncidentView } from "../types";
 
 const sampleIncident: IncidentView = {
   id: "i1",

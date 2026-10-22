@@ -77,6 +77,34 @@ A modular backend serves a web AOCC interface and mobile-friendly task screens. 
 
 The pilot favors a modular deployable application over early microservice fragmentation. Broker, warehouse and ML infrastructure can be introduced when measured throughput or use cases justify them. Hosting location, tenancy arrangement, identity federation and data retention remain subject to the airport's security and legal review.
 
+## 7a. Implemented web portal (Phase 6)
+
+The AOCC web interface described above (§7) is implemented as a single-page React application (`apps/web`) served behind the same OIDC login and tenant isolation as the API. See `docs/AEROOPS_EXECUTION_PLAN_PHASE6.md` for the engineering detail; this section records what it means at the solution level.
+
+**Routes and modules:** Operations Overview (KPI cards, schematic apron/stand view, operational charts, exceptions panel), Flights (searchable/sortable board and a tabbed flight detail — Summary, Turnaround, Stand, Incidents, Audit), Gates & Stands (occupancy diagram, hour-of-day assignment timeline, assignment history), Aircraft Turnaround (active-turnaround board), Incidents & Exceptions, Analytics & Reports (metrics with their definitions and denominators shown inline, not hidden in a tooltip), AI Operations Copilot (explicit "not available" state — see §4 item 8 and the roadmap's Gate G3), Administration (tenant-admin only), and a Roadmap page listing what is intentionally not built and why.
+
+**Authorization and tenancy:** the portal introduces no second authentication system — it reuses the existing Keycloak OIDC login and the backend's tenant-claim-bound `TenantContext`. Role-gated UI (which buttons and tabs render) mirrors the backend's `@PreAuthorize` matrix but is not itself a security boundary; the API enforces authorization independently of what the UI shows. There is one authorized airport per signed-in user — the header shows that airport's name, never a switcher, because the current tenancy model binds exactly one tenant per JWT.
+
+**Data flow and freshness:** every figure on every page is read from the existing governed APIs (plus five small new read-only endpoints added in Phase 6 for airport info, the full stand list, and assignment/audit history — see the system design document's data-model note). Nothing is computed or fabricated outside those APIs. A persistent "Demo data" banner marks the environment as running on the synthetic feed (`SimulatedFeedScheduler`), consistent with §4's statement that simulated data remains available for development and rehearsal, and distinct from a live pilot feed.
+
+**Known data-model gaps, shown honestly rather than invented:** incident severity and stand compatibility rules are not yet captured anywhere in the data model, so the portal states this directly wherever those fields would otherwise appear, rather than displaying a placeholder value as if it were real. (Aircraft type/registration are now captured — see §7b — but only for flights sourced from the FlightAware adapter; a flight from the simulated feed or OpenSky still shows the honest "not provided by source" state.) The turnaround view's parallel-task layout is a visual interpretation of the existing flat, sequence-ordered task template — the system does not yet store a configured task-dependency graph.
+
+## 7b. Second real-data provider and turnaround pairing (Phase 7)
+
+A second, opt-in, disabled-by-default flight-data provider (FlightAware AeroAPI, `com.aeroops.feed.flightaware`) adds airline name, aircraft registration/type, terminal/gate, and OFF/ON (takeoff/landing) milestones that neither the simulated feed nor the OpenSky adapter (§7a) carry — see `docs/AEROOPS_EXECUTION_PLAN_PHASE7.md` for the engineering detail. **FlightAware's actual API reference is login-gated**, so the field mapping this adapter uses is an explicitly flagged, unverified best-effort hypothesis until a real key is supplied and tested; it is usage-billed (no free tier), unlike OpenSky.
+
+This phase also introduces **turnaround pairing**: a proposed (never automatic) link between an inbound and a later outbound flight of the same aircraft, confirmed, rejected, or unlinked by a human, used to compute a real turnaround duration once both flights' actual block times are known. This is the first mechanism in the system that connects two separate flight legs by aircraft identity rather than treating each leg in isolation — it does not change how any existing turnaround task is created or completed, only adds an optional, human-confirmed link that a task can be created from.
+
+A flight's gate/terminal (reported by FlightAware) and its assigned stand (the pre-existing `Stand`/`StandAssignment` system of record) remain two independent facts with no automatic linkage — a deliberate scope decision for this phase, not an oversight.
+
+## 7c. DXB Live Flight Operations Dashboard (Phase 8)
+
+A new, purpose-built dashboard (`/live` in the web portal) implements this document's punctuality/delay concepts as a precisely-defined, server-computed set of metrics — see `docs/AEROOPS_EXECUTION_PLAN_PHASE8.md` for the exact formulas. Arrival/departure on-time performance (A15/D15: actual block-time delay strictly under 15 minutes), signed delay-minute distributions, hourly traffic, and route/city rankings are computed once, server-side (`com.aeroops.flightops.FlightOpsMetricsService`), from the same governed flight data every other page already reads — not duplicated or re-approximated client-side the way the earlier `/analytics` page's metrics are.
+
+**A real, structural limitation surfaced by building this, not introduced by it:** OpenSky (this environment's only real-world flight-data source, per §7a) carries no scheduled time at all. Since every metric here is defined around a flight's *scheduled* time, the dashboard correctly reports "0 scheduled arrivals" and "Not available" OTP for an environment running only on OpenSky — an accurate reflection of a real data-source gap, not a bug to paper over. This becomes directly actionable the day a scheduled-time-bearing source (e.g. a verified FlightAware connection, or the roadmap's eventual approved partner feed) is connected.
+
+City/country names shown on this dashboard come from a small, static reference table shipped with the application (not a live lookup service) — a code outside that table still appears, labelled "City not available," never a guessed name.
+
 ## 8. Outcomes and measures
 
 | Outcome | Pilot measure | Initial target or decision rule |

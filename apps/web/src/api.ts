@@ -1,13 +1,20 @@
 import type {
+  AirportView,
   AssignIncidentRequest,
   AssignStandRequest,
+  AuditEventView,
   CompleteTaskRequest,
   CreateIncidentRequest,
+  FlightAwareStatusView,
+  FlightOpsDashboardView,
+  FlightOpsQueryParams,
   FlightView,
   IncidentView,
   RiskView,
   StandAssignmentConflict,
   StandAssignmentView,
+  StandView,
+  TurnaroundPairingView,
   TurnaroundView,
 } from "./types";
 
@@ -106,4 +113,61 @@ export function completeTask(turnaroundId: string, taskId: string, body: Complet
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+export function fetchAirport(): Promise<AirportView> {
+  return request("/v1/airport");
+}
+
+export function fetchStands(): Promise<StandView[]> {
+  return request("/v1/stands");
+}
+
+export function fetchStandAssignmentsForStand(standId: string): Promise<StandAssignmentView[]> {
+  return request(`/v1/stands/${standId}/assignments`);
+}
+
+export function fetchStandAssignmentsForFlight(flightLegId: string): Promise<StandAssignmentView[]> {
+  return request(`/v1/flights/${flightLegId}/stand-assignments`);
+}
+
+export function fetchFlightAudit(flightLegId: string): Promise<AuditEventView[]> {
+  return request(`/v1/flights/${flightLegId}/audit`);
+}
+
+export function fetchTurnaroundPairings(airportIcao?: string): Promise<TurnaroundPairingView[]> {
+  return request(`/v1/turnaround-pairings${airportIcao ? `?airport=${encodeURIComponent(airportIcao)}` : ""}`);
+}
+
+export function confirmTurnaroundPairing(id: string): Promise<TurnaroundPairingView> {
+  return request(`/v1/turnaround-pairings/${id}/confirm`, { method: "POST" });
+}
+
+export function rejectTurnaroundPairing(id: string): Promise<TurnaroundPairingView> {
+  return request(`/v1/turnaround-pairings/${id}/reject`, { method: "POST" });
+}
+
+export function unlinkTurnaroundPairing(id: string): Promise<TurnaroundPairingView> {
+  return request(`/v1/turnaround-pairings/${id}/unlink`, { method: "POST" });
+}
+
+export function fetchFlightAwareStatus(): Promise<FlightAwareStatusView> {
+  return request("/v1/admin/flightaware/status");
+}
+
+export function triggerFlightAwareSync(): Promise<FlightAwareStatusView> {
+  return request("/v1/admin/flightaware/sync", { method: "POST" });
+}
+
+export function fetchFlightOpsDashboard(params: FlightOpsQueryParams = {}): Promise<FlightOpsDashboardView> {
+  const search = new URLSearchParams();
+  if (params.direction) search.set("direction", params.direction);
+  if (params.rangeStart) search.set("rangeStart", params.rangeStart);
+  if (params.rangeEnd) search.set("rangeEnd", params.rangeEnd);
+  if (params.airline) search.set("airline", params.airline);
+  if (params.terminal) search.set("terminal", params.terminal);
+  if (params.city) search.set("city", params.city);
+  if (params.status) search.set("status", params.status);
+  const query = search.toString();
+  return request(`/v1/dashboard/flight-ops${query ? `?${query}` : ""}`);
 }

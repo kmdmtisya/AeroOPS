@@ -1,4 +1,9 @@
-// Mirrors com.aeroops.flights.FlightView on the API side.
+// Mirrors com.aeroops.flights.FlightView on the API side. Fields from airlineName onward
+// were added for the FlightAware AeroAPI adapter (see
+// docs/AEROOPS_EXECUTION_PLAN_PHASE7.md) and are null/empty whenever the flight's actual
+// source doesn't carry them — render as an explicit "not provided by source" state, never
+// a fabricated value, per this project's established convention (see e.g. StandDiagram's
+// per-flight "Aircraft type — not provided by source" fallback).
 export interface FlightView {
   id: string;
   carrier: string;
@@ -15,6 +20,26 @@ export interface FlightView {
   lifecycle: string;
   sourceSystem: string;
   updatedAt: string;
+  airlineName: string | null;
+  airlineIata: string | null;
+  airlineIcao: string | null;
+  callsign: string | null;
+  codeshares: string[];
+  aircraftRegistration: string | null;
+  aircraftType: string | null;
+  originTerminal: string | null;
+  destinationTerminal: string | null;
+  originGate: string | null;
+  destinationGate: string | null;
+  scheduledTakeoff: string | null;
+  estimatedTakeoff: string | null;
+  actualTakeoff: string | null;
+  scheduledLanding: string | null;
+  estimatedLanding: string | null;
+  actualLanding: string | null;
+  providerStatus: string | null;
+  cancelled: boolean;
+  diverted: boolean;
 }
 
 // Mirrors com.aeroops.incidents.IncidentView / CreateIncidentRequest / AssignIncidentRequest.
@@ -110,4 +135,174 @@ export interface RiskView {
   level: RiskLevel;
   reasons: RiskReason[];
   lowConfidence: boolean;
+}
+
+// Mirrors com.aeroops.airport.AirportView.
+export interface AirportView {
+  id: string;
+  icaoCode: string | null;
+  iataCode: string | null;
+  name: string;
+  timezone: string;
+}
+
+// Mirrors com.aeroops.stands.StandView.
+export interface StandView {
+  id: string;
+  code: string;
+  terminal: string | null;
+}
+
+// Mirrors com.aeroops.audit.AuditEventView.
+export interface AuditEventView {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  beforeRef: string | null;
+  afterRef: string | null;
+  occurredAt: string;
+}
+
+// Mirrors com.aeroops.turnarounds.TurnaroundPairingView. See
+// docs/AEROOPS_EXECUTION_PLAN_PHASE7.md — a new domain concept linking an inbound flight
+// to a subsequent outbound flight of the same aircraft, so real turnaround duration can
+// be computed. actualDurationMinutes is null until both flights have an actual on/off-block
+// time; unavailableReason then names exactly what's missing, per this project's "never
+// fabricate, explain missing data instead" rule.
+export type TurnaroundPairingStatus = "PROPOSED" | "CONFIRMED" | "REJECTED" | "UNLINKED";
+
+export interface TurnaroundPairingView {
+  id: string;
+  inboundFlightId: string;
+  outboundFlightId: string;
+  aircraftRegistration: string;
+  airportIcao: string;
+  status: TurnaroundPairingStatus;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  actualDurationMinutes: number | null;
+  unavailableReason: string | null;
+}
+
+// Mirrors com.aeroops.feed.flightaware.FlightAwareStatusView — never includes the API key.
+export interface FlightAwareStatusView {
+  enabled: boolean;
+  hasCredentials: boolean;
+  airportIcao: string;
+  pollIntervalMs: number;
+  importWindowHours: number;
+  lastSuccessfulSyncAt: string | null;
+  lastErrorMessage: string | null;
+  syncInProgress: boolean;
+}
+
+// Mirrors com.aeroops.flightops.FlightOpsDashboardView and nested records — the "Live
+// Flight Board" (docs/AEROOPS_EXECUTION_PLAN_PHASE8.md) aggregate response. Every formula
+// behind these numbers lives server-side in FlightOpsMetricsService; this page only
+// renders what it's given.
+export type FlightOpsDirection = "ARRIVAL" | "DEPARTURE" | "ALL";
+export type FlightOpsStatusFilter = "ALL" | "CANCELLED" | "DIVERTED";
+
+export interface FlightOpsAirportSummary {
+  icaoCode: string | null;
+  iataCode: string | null;
+  name: string;
+  timezone: string;
+}
+
+// onTimePercent is null ("Not available") whenever eligibleCount is 0 — never render a
+// fabricated 0%/100%. validTimeCoveragePercent shows how much of the cohort actually had
+// the times needed to compute this, so a 100%-of-2-flights result reads as thin.
+export interface FlightOpsOtpResult {
+  onTimePercent: number | null;
+  onTimeCount: number;
+  eligibleCount: number;
+  cohortSizeExcludingCancelledDiverted: number;
+  validTimeCoveragePercent: number | null;
+  provisional: boolean;
+}
+
+export interface FlightOpsKpiSummary {
+  scheduledArrivals: number;
+  scheduledDepartures: number;
+  arrivalOtp: FlightOpsOtpResult;
+  departureOtp: FlightOpsOtpResult;
+  flightsWithCurrentDelayIndication: number;
+  cancelledOrDivertedCount: number;
+}
+
+export interface FlightOpsHourlyTrafficPoint {
+  hour: number;
+  scheduledArrivals: number;
+  scheduledDepartures: number;
+  actualArrivals: number;
+  actualDepartures: number;
+}
+
+export interface FlightOpsDelayDistribution {
+  earlyOrOnSchedule: number;
+  oneTo14: number;
+  fifteenTo29: number;
+  thirtyTo59: number;
+  sixtyPlus: number;
+  missing: number;
+}
+
+export interface FlightOpsOtpTrendPoint {
+  bucketStart: string;
+  label: string;
+  arrivalOtp: FlightOpsOtpResult;
+  departureOtp: FlightOpsOtpResult;
+}
+
+export interface FlightOpsRouteInsightEntry {
+  icaoCode: string;
+  iataCode: string | null;
+  name: string | null;
+  city: string | null;
+  country: string | null;
+  flightCount: number;
+}
+
+export type FlightOpsExceptionSeverity = "CRITICAL" | "WARNING" | "CANCELLED" | "DIVERTED" | "STALE" | "MISSING_TIME";
+
+export interface FlightOpsExceptionEntry {
+  flightId: string;
+  carrier: string;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+  severity: FlightOpsExceptionSeverity;
+  actualDelayMinutes: number | null;
+  expectedDelayMinutes: number | null;
+  sourceSystem: string;
+  stale: boolean;
+  reason: string | null;
+}
+
+export interface FlightOpsDashboardView {
+  airport: FlightOpsAirportSummary;
+  generatedAt: string;
+  rangeStart: string;
+  rangeEnd: string;
+  sourceSystemsPresent: string[];
+  kpis: FlightOpsKpiSummary;
+  hourlyTraffic: FlightOpsHourlyTrafficPoint[];
+  actualDelayDistribution: FlightOpsDelayDistribution;
+  expectedDelayDistribution: FlightOpsDelayDistribution;
+  otpTrend: FlightOpsOtpTrendPoint[];
+  topOriginsForArrivals: FlightOpsRouteInsightEntry[];
+  topDestinationsForDepartures: FlightOpsRouteInsightEntry[];
+  exceptions: FlightOpsExceptionEntry[];
+}
+
+export interface FlightOpsQueryParams {
+  direction?: FlightOpsDirection;
+  rangeStart?: string;
+  rangeEnd?: string;
+  airline?: string;
+  terminal?: string;
+  city?: string;
+  status?: FlightOpsStatusFilter;
 }

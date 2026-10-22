@@ -30,19 +30,34 @@ public class TurnaroundService {
         this.auditEventRepository = auditEventRepository;
     }
 
+    /**
+     * Creates a turnaround (and its template task shell) for a flight — now idempotent:
+     * a second call for a flight that already has one simply returns the existing
+     * {@link Turnaround} untouched, rather than creating a duplicate (confirmed this was
+     * previously missing — the original implementation always inserted a new row). Needed
+     * for {@code TurnaroundPairingService.confirm(...)}, since a FlightAware re-sync can
+     * cause the same pairing to be confirmed more than once; existing task progress is
+     * never touched when the check-then-return path is taken. The pre-existing manual
+     * "Start turnaround" button in the UI is unaffected: it still creates exactly once,
+     * and is now also safe to call twice instead of erroring or duplicating.
+     */
     @Transactional
     public Turnaround createForFlight(UUID flightLegId) {
         String tenantId = TenantContext.get();
-        Turnaround turnaround = Turnaround.create(tenantId, flightLegId, TurnaroundTemplate.NAME);
-        turnaroundRepository.save(turnaround);
 
-        List<String> steps = TurnaroundTemplate.STEPS;
-        for (int sequence = 0; sequence < steps.size(); sequence++) {
-            taskRepository.save(Task.create(tenantId, turnaround.getId(), steps.get(sequence), sequence));
-        }
+        return turnaroundRepository.findByFlightIdAndTenantId(flightLegId, tenantId)
+                .orElseGet(() -> {
+                    Turnaround turnaround = Turnaround.create(tenantId, flightLegId, TurnaroundTemplate.NAME);
+                    turnaroundRepository.save(turnaround);
 
-        audit(tenantId, "TURNAROUND_CREATED", turnaround.getId(), null, TurnaroundTemplate.NAME);
-        return turnaround;
+                    List<String> steps = TurnaroundTemplate.STEPS;
+                    for (int sequence = 0; sequence < steps.size(); sequence++) {
+                        taskRepository.save(Task.create(tenantId, turnaround.getId(), steps.get(sequence), sequence));
+                    }
+
+                    audit(tenantId, "TURNAROUND_CREATED", turnaround.getId(), null, TurnaroundTemplate.NAME);
+                    return turnaround;
+                });
     }
 
     @Transactional

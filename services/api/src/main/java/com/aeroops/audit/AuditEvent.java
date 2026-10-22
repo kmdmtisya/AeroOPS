@@ -89,4 +89,8 @@ public class AuditEvent {
     public String getAfterRef() {
         return afterRef;
     }
+
+    public Instant getOccurredAt() {
+        return occurredAt;
+    }
 }

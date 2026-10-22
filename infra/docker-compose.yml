@@ -57,6 +57,29 @@ services:
       DB_PASSWORD: aeroops
       OIDC_ISSUER_URI: http://keycloak:8081/realms/aeroops
       SPRING_PROFILES_ACTIVE: dev
+      # TEMPORARY dev-only Keycloak login bypass (see SecurityConfig/DevAuthBypassFilter
+      # and docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.6). Defaults to false here —
+      # override with `DEV_AUTH_BYPASS=true docker compose up -d api` to turn it on
+      # locally, rather than editing this committed file. Must be re-disabled (this line
+      # can simply be deleted) once real login is confirmed working again.
+      DEV_AUTH_BYPASS: ${DEV_AUTH_BYPASS:-false}
+      # Dev/demo-only real-world flight-data adapter (OpenSky Network) — see
+      # com.aeroops.feed.opensky and docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.7. Blank
+      # credentials by default; the adapter stays inert (logs a warning, does nothing) with
+      # none configured. Never put real credentials directly in this committed file — set
+      # them in infra/.env instead (gitignored).
+      SIMULATED_FEED_ENABLED: ${SIMULATED_FEED_ENABLED:-true}
+      OPENSKY_ENABLED: ${OPENSKY_ENABLED:-false}
+      OPENSKY_CLIENT_ID: ${OPENSKY_CLIENT_ID:-}
+      OPENSKY_CLIENT_SECRET: ${OPENSKY_CLIENT_SECRET:-}
+      OPENSKY_AIRPORT_ICAO: ${OPENSKY_AIRPORT_ICAO:-OMDB}
+      # Dev/demo-only real-world flight-data adapter (FlightAware AeroAPI) — see
+      # com.aeroops.feed.flightaware and docs/AEROOPS_EXECUTION_PLAN_PHASE7.md. Blank
+      # credentials by default; the adapter stays inert (logs a warning, does nothing) with
+      # none configured. Real key only in infra/.env (gitignored), never here.
+      FLIGHTAWARE_ENABLED: ${FLIGHTAWARE_ENABLED:-false}
+      FLIGHTAWARE_API_KEY: ${FLIGHTAWARE_API_KEY:-}
+      FLIGHTAWARE_AIRPORT_ICAO: ${FLIGHTAWARE_AIRPORT_ICAO:-OMDB}
     ports:
       # Host port 8082 avoids a collision with other local projects already on 8080;
       # the container's internal port stays 8080 (see nginx.conf's proxy_pass to api:8080).
@@ -70,6 +93,16 @@ services:
   web:
     build:
       context: ../apps/web
+      args:
+        # Mirrors the api service's DEV_AUTH_BYPASS toggle on the frontend side (see
+        # auth.tsx/DemoBanner.tsx and docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.6).
+        # Both must be set together — enabling only one leaves either a UI that still
+        # redirects to Keycloak, or one that skips login but gets 401s from the API.
+        # Build args, not environment: Vite inlines VITE_* vars at build time and nginx
+        # serves static files with no runtime env to read, so this requires a rebuild
+        # (`docker compose build web`) to take effect, not just `up -d`.
+        VITE_DEV_AUTH_BYPASS: ${DEV_AUTH_BYPASS:-false}
+        VITE_FLIGHTAWARE_ENABLED: ${FLIGHTAWARE_ENABLED:-false}
     ports:
       - "5173:80"
     depends_on:

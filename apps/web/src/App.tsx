@@ -1,41 +1,37 @@
-import { useEffect } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { rolesFromAccessToken, useAuth } from "./auth";
+import { BrowserRouter, useLocation } from "react-router-dom";
+import { useAuth } from "./auth";
 import { setAccessToken } from "./api";
-import FlightBoard from "./FlightBoard";
-import FlightDetail from "./FlightDetail";
-import IncidentList from "./IncidentList";
-import StandBoard from "./StandBoard";
-
-function Nav() {
-  return (
-    <nav className="nav">
-      <Link to="/flights">Flights</Link>
-      <Link to="/incidents">Incidents</Link>
-      <Link to="/stands/board">Stand board</Link>
-    </nav>
-  );
-}
+import AppShell from "./AppShell";
 
 function LoginGate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const location = useLocation();
 
-  useEffect(() => {
-    setAccessToken(auth.user?.access_token ?? null);
-  }, [auth.user?.access_token]);
+  // Set synchronously during render, not in a useEffect: React mounts/commits a
+  // child's effects (including React Query's own fetch-on-mount effect) before this
+  // component's effects run, so a token set via useEffect here would always miss the
+  // very first fetch after login/reload — every page's initial load would 401 once,
+  // with retry disabled (see main.tsx), leaving it stuck in an error state. Setting
+  // the token during the render body instead guarantees it's current before any
+  // child even starts rendering. Safe here because setAccessToken is just an
+  // idempotent module-level assignment, not a state update or external effect.
+  setAccessToken(auth.user?.access_token ?? null);
 
   if (auth.isLoading) {
-    return <p>Signing in…</p>;
+    return <p className="p-6 text-ink">Signing in…</p>;
   }
 
   if (auth.error) {
-    return <p role="alert">Sign-in error: {auth.error.message}</p>;
+    return (
+      <p role="alert" className="p-6 text-critical">
+        Sign-in error: {auth.error.message}
+      </p>
+    );
   }
 
   if (!auth.isAuthenticated) {
     void auth.signinRedirect({ state: { returnTo: location.pathname } });
-    return <p>Redirecting to sign in…</p>;
+    return <p className="p-6 text-ink">Redirecting to sign in…</p>;
   }
 
   return <>{children}</>;
@@ -48,31 +44,5 @@ export default function App() {
         <AppShell />
       </LoginGate>
     </BrowserRouter>
-  );
-}
-
-function AppShell() {
-  const auth = useAuth();
-  const roles = rolesFromAccessToken(auth.user?.access_token);
-
-  return (
-    <main>
-      <header className="header">
-        <h1>AeroOps — AOCC Dashboard</h1>
-        <div className="header-user">
-          <span>{auth.user?.profile.preferred_username ?? "signed in"}</span>
-          {roles.length > 0 && <span className="roles">({roles.join(", ")})</span>}
-          <button onClick={() => void auth.removeUser()}>Sign out</button>
-        </div>
-      </header>
-      <Nav />
-      <Routes>
-        <Route path="/" element={<Navigate to="/flights" replace />} />
-        <Route path="/flights" element={<FlightBoard />} />
-        <Route path="/flights/:id" element={<FlightDetail />} />
-        <Route path="/incidents" element={<IncidentList />} />
-        <Route path="/stands/board" element={<StandBoard />} />
-      </Routes>
-    </main>
   );
 }

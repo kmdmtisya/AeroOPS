@@ -1,62 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Accent is dnata's own brand blue (#0090cb, confirmed from dnata's logo SVG at
+   egstatic.net/dn/logos/dnata-logo.svg) — used as the primary accent across buttons,
+   links, active nav, charts and focus rings. dnata's brand green (#5bba47) is
+   deliberately NOT reused as a second accent color: --color-success already uses green
+   to mean "complete/healthy" in status badges (StatusBadges.tsx), and introducing a
+   second, differently-toned green as a neutral brand color would blur that existing
+   semantic meaning. */
+:root {
+  --color-surface: #f4f6f8;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #e8ebee;
+  --color-border: #d6dce2;
+  --color-border-strong: #b7c0c9;
+  --color-ink: #16212c;
+  --color-ink-muted: #4b5a67;
+  --color-ink-faint: #7c8894;
+  --color-accent: #0090cb;
+  --color-accent-strong: #006f9e;
+  --color-accent-soft: #e3f3fa;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3e2;
+  --color-critical: #b91c1c;
+  --color-critical-soft: #fdeaea;
+  --color-success: #2f9e44;
+  --color-success-soft: #e7f6ec;
+}
+
+:root.dark {
+  --color-surface: #0b1420;
+  --color-surface-raised: #121f2e;
+  --color-surface-sunken: #060d16;
+  --color-border: #203044;
+  --color-border-strong: #314a66;
+  --color-ink: #e7eef5;
+  --color-ink-muted: #9fb0c0;
+  --color-ink-faint: #6b7f94;
+  --color-accent: #3bb8ea;
+  --color-accent-strong: #7cd3f5;
+  --color-accent-soft: #0f2e3d;
+  --color-warning: #f0b429;
+  --color-warning-soft: #3a2c0d;
+  --color-critical: #f87171;
+  --color-critical-soft: #3a1414;
+  --color-success: #5bba47;
+  --color-success-soft: #15301a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
-  font-family: system-ui, sans-serif;
-  margin: 0;
-  padding: 0 1.5rem;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* Thin, unobtrusive scrollbars for dense operational tables (horizontal scroll is
+   intentional for wide flight/stand tables, not an overflow bug). */
+.scroll-thin::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
 }
 
-.header-user {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
+.scroll-thin::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-strong);
+  border-radius: 9999px;
 }
 
-.roles {
-  color: #666;
-  font-size: 0.85rem;
-}
-
-.nav {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.filters {
-  display: flex;
-  gap: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin-bottom: 1.5rem;
-}
-
-th,
-td {
-  border: 1px solid #ddd;
-  padding: 0.4rem 0.6rem;
-  text-align: left;
-}
-
-tr.stale {
-  background-color: #fff4e5;
-}
-
-.stale-badge {
-  color: #b45309;
-  font-weight: bold;
-}
-
-.stale-banner {
-  background-color: #fff4e5;
-  border: 1px solid #f0b429;
-  padding: 0.6rem 1rem;
+.scroll-thin::-webkit-scrollbar-track {
+  background-color: transparent;
 }
