@@ -53,7 +53,9 @@ describe("LiveRadar", () => {
 
     await waitFor(() => expect(screen.getByText("Live Aircraft Radar")).toBeInTheDocument());
     expect(screen.getByText(/1 aircraft/)).toBeInTheDocument();
-    expect(screen.getByText(/Sandbox/)).toBeInTheDocument();
+    // "Sandbox" legitimately appears twice — the page's own warning banner, and the
+    // plot's caption noting this aircraft sits outside the configured airport box.
+    expect(screen.getAllByText(/Sandbox/).length).toBeGreaterThan(0);
     expect(screen.getByText("SAS7679")).toBeInTheDocument();
   });
 

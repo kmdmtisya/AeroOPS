@@ -99,6 +99,9 @@ describe("LiveFlightBoard", () => {
         if (url === "/v1/flights") {
           return new Response(JSON.stringify([sampleFlight]), { status: 200 });
         }
+        if (url.startsWith("/v1/airports/reference")) {
+          return new Response(JSON.stringify({}), { status: 200 });
+        }
         throw new Error(`Unexpected fetch: ${url}`);
       })
     );
@@ -116,7 +119,9 @@ describe("LiveFlightBoard", () => {
     expect(screen.getAllByText("100%").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Not available").length).toBeGreaterThan(0);
 
-    await waitFor(() => expect(screen.getByText("UAE202")).toBeInTheDocument());
+    // UAE202 legitimately appears twice now — once in the Arrivals tile, once in the
+    // main flight table below it — so this checks presence via getAllByText, not getByText.
+    await waitFor(() => expect(screen.getAllByText("UAE202").length).toBeGreaterThan(0));
     expect(screen.getAllByText("Emirates").length).toBeGreaterThan(0);
   });
 

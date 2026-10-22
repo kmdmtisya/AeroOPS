@@ -312,6 +312,16 @@ export interface FlightOpsExceptionEntry {
   reason: string | null;
 }
 
+// Mirrors com.aeroops.airport.reference.AirportInfo — a code absent from the app's static
+// reference table resolves with every field but icaoCode null, never a fabricated guess.
+export interface AirportInfo {
+  icaoCode: string;
+  iataCode: string | null;
+  name: string | null;
+  city: string | null;
+  country: string | null;
+}
+
 export interface FlightOpsDashboardView {
   airport: FlightOpsAirportSummary;
   generatedAt: string;

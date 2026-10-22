@@ -2,19 +2,29 @@ import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { RefreshCw, RotateCcw } from "lucide-react";
-import { fetchFlightOpsDashboard, fetchFlights } from "../api";
+import { fetchAirportReference, fetchFlightOpsDashboard, fetchFlights } from "../api";
 import { usePolling } from "../polling";
 import { useTimeDisplay } from "../timeDisplay";
 import { KpiCard } from "../components/KpiCard";
 import { ErrorState, LoadingState, NoDataNote } from "../components/QueryState";
 import { TrafficByHourChart } from "../components/charts/TrafficByHourChart";
 import { DelayDistributionChart } from "../components/charts/DelayDistributionChart";
+import { DelaysSummaryChart } from "../components/charts/DelaysSummaryChart";
 import { PunctualityTrendChart } from "../components/charts/PunctualityTrendChart";
 import { RouteInsightsChart } from "../components/charts/RouteInsightsChart";
 import { OperationalExceptionsPanel } from "../components/flightops/OperationalExceptionsPanel";
 import { LiveFlightTable, filterFlights } from "../components/flightops/LiveFlightTable";
 import { FlightDetailDrawer } from "../components/flightops/FlightDetailDrawer";
+import { DeparturesTile } from "../components/flightops/DeparturesTile";
+import { ArrivalsTile } from "../components/flightops/ArrivalsTile";
+import { OnGroundTile } from "../components/flightops/OnGroundTile";
 import type { FlightOpsDirection, FlightOpsQueryParams, FlightOpsStatusFilter } from "../types";
+
+const FLIGHT_BOARD_TABLE_ID = "live-flight-board-table";
+
+function scrollToFlightBoardTable() {
+  document.getElementById(FLIGHT_BOARD_TABLE_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 function otpLabel(value: number | null): string {
   return value == null ? "Not available" : `${value.toFixed(0)}%`;
@@ -64,6 +74,17 @@ export default function LiveFlightBoard() {
 
   const dashboard = dashboardQuery.data;
   const airportIcao = dashboard?.airport.icaoCode ?? null;
+
+  const routeCodes = useMemo(
+    () => Array.from(new Set((flightsQuery.data ?? []).flatMap((f) => [f.origin, f.destination]))).sort(),
+    [flightsQuery.data]
+  );
+  const airportReferenceQuery = useQuery({
+    queryKey: ["airports", "reference", routeCodes],
+    queryFn: () => fetchAirportReference(routeCodes),
+    enabled: routeCodes.length > 0,
+  });
+  const airportInfoByCode = airportReferenceQuery.data ?? {};
 
   const visibleFlights = useMemo(() => {
     let list = filterFlights(flightsQuery.data ?? [], airportIcao, queryParams);
@@ -271,6 +292,47 @@ export default function LiveFlightBoard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <DeparturesTile
+          flights={flightsQuery.data ?? []}
+          airportIcao={airportIcao}
+          airportInfoByCode={airportInfoByCode}
+          onViewAll={() => {
+            setParam("direction", "DEPARTURE");
+            scrollToFlightBoardTable();
+          }}
+          onSelectFlight={(id) => setSelectedFlightIdState(id)}
+        />
+        <ArrivalsTile
+          flights={flightsQuery.data ?? []}
+          airportIcao={airportIcao}
+          airportInfoByCode={airportInfoByCode}
+          onViewAll={() => {
+            setParam("direction", "ARRIVAL");
+            scrollToFlightBoardTable();
+          }}
+          onSelectFlight={(id) => setSelectedFlightIdState(id)}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <OnGroundTile
+          flights={flightsQuery.data ?? []}
+          onViewAll={() => {
+            setParam("direction", "ALL");
+            scrollToFlightBoardTable();
+          }}
+          onSelectFlight={(id) => setSelectedFlightIdState(id)}
+        />
+        <div className="rounded-xl border border-border bg-surface-raised p-4 shadow-card dark:shadow-card-dark">
+          <div className="mb-2 flex items-baseline gap-2">
+            <h2 className="text-base font-semibold text-ink">Delays</h2>
+            <span className="text-xs text-ink-faint">Selected range</span>
+          </div>
+          <DelaysSummaryChart distribution={dashboard.actualDelayDistribution} />
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-surface-raised p-4 shadow-card dark:shadow-card-dark">
           <h2 className="mb-2 text-sm font-semibold text-ink">Traffic by hour (airport-local)</h2>
           <TrafficByHourChart data={dashboard.hourlyTraffic} />
@@ -298,7 +360,7 @@ export default function LiveFlightBoard() {
         <OperationalExceptionsPanel exceptions={dashboard.exceptions} onSelect={(id) => setSelectedFlightIdState(id)} />
       </div>
 
-      <div>
+      <div id={FLIGHT_BOARD_TABLE_ID}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">Flight board</h2>
           <span className="text-xs text-ink-faint">{visibleFlights.length} flights</span>

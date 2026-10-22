@@ -1,4 +1,5 @@
 import type {
+  AirportInfo,
   AirportView,
   AssignIncidentRequest,
   AssignStandRequest,
@@ -136,6 +137,15 @@ export function completeTask(turnaroundId: string, taskId: string, body: Complet
 
 export function fetchAirport(): Promise<AirportView> {
   return request("/v1/airport");
+}
+
+/** City/name/country enrichment for arbitrary airport codes — backs the Live Flight
+ * Board's Departures/Arrivals tiles. */
+export function fetchAirportReference(codes: string[]): Promise<Record<string, AirportInfo>> {
+  if (codes.length === 0) return Promise.resolve({});
+  const params = new URLSearchParams();
+  for (const code of codes) params.append("codes", code);
+  return request(`/v1/airports/reference?${params.toString()}`);
 }
 
 export function fetchStands(): Promise<StandView[]> {
