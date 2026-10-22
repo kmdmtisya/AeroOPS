@@ -65,6 +65,15 @@ export function fetchFlightRisk(flightLegId: string): Promise<RiskView> {
   return request(`/v1/flights/${flightLegId}/risk`);
 }
 
+/** Batch counterpart to fetchFlightRisk — one call for a whole set of flights instead of
+ * one per flight. No flightIds means "every flight in the tenant" (backend default). */
+export function fetchRiskBatch(flightIds: string[]): Promise<Record<string, RiskView>> {
+  if (flightIds.length === 0) return Promise.resolve({});
+  const params = new URLSearchParams();
+  for (const id of flightIds) params.append("flightIds", id);
+  return request(`/v1/risk?${params.toString()}`);
+}
+
 export function fetchIncidents(): Promise<IncidentView[]> {
   return request("/v1/incidents");
 }
@@ -102,6 +111,15 @@ export function fetchTurnaroundForFlight(flightLegId: string): Promise<Turnaroun
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   });
+}
+
+/** Batch counterpart to fetchTurnaroundForFlight — one call for a whole set of flights
+ * instead of one per flight. A flight with no turnaround is simply absent from the map. */
+export function fetchTurnaroundBatch(flightIds: string[]): Promise<Record<string, TurnaroundView>> {
+  if (flightIds.length === 0) return Promise.resolve({});
+  const params = new URLSearchParams();
+  for (const id of flightIds) params.append("flightIds", id);
+  return request(`/v1/turnarounds?${params.toString()}`);
 }
 
 export function createTurnaround(flightLegId: string): Promise<TurnaroundView> {

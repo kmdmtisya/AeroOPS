@@ -10,5 +10,7 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
 
     List<Task> findByTurnaroundIdAndTenantIdOrderBySequenceAsc(UUID turnaroundId, String tenantId);
 
+    List<Task> findByTurnaroundIdInAndTenantIdOrderBySequenceAsc(List<UUID> turnaroundIds, String tenantId);
+
     Optional<Task> findByIdAndTurnaroundIdAndTenantId(UUID id, UUID turnaroundId, String tenantId);
 }

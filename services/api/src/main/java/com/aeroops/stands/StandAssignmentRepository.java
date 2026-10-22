@@ -31,6 +31,8 @@ public interface StandAssignmentRepository extends JpaRepository<StandAssignment
 
     Optional<StandAssignment> findByFlightIdAndTenantIdAndStatus(UUID flightId, String tenantId, String status);
 
+    List<StandAssignment> findByFlightIdInAndTenantIdAndStatus(List<UUID> flightIds, String tenantId, String status);
+
     List<StandAssignment> findByFlightIdAndTenantIdOrderByWindowStartAsc(UUID flightId, String tenantId);
 
     List<StandAssignment> findByStandIdAndTenantIdOrderByWindowStartAsc(UUID standId, String tenantId);

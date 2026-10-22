@@ -14,13 +14,17 @@ import com.aeroops.turnarounds.TurnaroundRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Read-only rule-based delay-risk endpoint (roadmap Phase 5, F08). Tenant is always resolved
@@ -74,5 +78,53 @@ public class RiskController {
 
         RiskAssessment assessment = riskScorer.assess(flight.get(), tasks, incidents, standAssignment, Instant.now());
         return ResponseEntity.ok(RiskView.from(assessment));
+    }
+
+    /**
+     * Batch counterpart to {@link #risk(UUID)} — loads every flight's turnarounds/tasks/
+     * incidents/active stand assignment in bulk (one query each, grouped in memory) rather
+     * than the per-flight fan-out the frontend used to issue (one HTTP call per visible
+     * flight; see docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.7's "Known consequence" note).
+     * With no {@code flightIds} given, scores every flight in the tenant, mirroring
+     * {@link com.aeroops.flightops.FlightOpsMetricsService}'s own full-tenant-load convention.
+     */
+    @GetMapping("/v1/risk")
+    public ResponseEntity<Map<UUID, RiskView>> riskBatch(@RequestParam(required = false) List<UUID> flightIds) {
+        String tenantId = TenantContext.get();
+        List<FlightLeg> flights = (flightIds == null || flightIds.isEmpty())
+                ? flightLegRepository.findByTenantId(tenantId)
+                : flightLegRepository.findByIdInAndTenantId(flightIds, tenantId);
+        if (flights.isEmpty()) {
+            return ResponseEntity.ok(Map.of());
+        }
+        List<UUID> ids = flights.stream().map(FlightLeg::getId).toList();
+
+        Map<UUID, Turnaround> turnaroundByFlightId = turnaroundRepository.findByFlightIdInAndTenantId(ids, tenantId)
+                .stream().collect(Collectors.toMap(Turnaround::getFlightId, t -> t));
+
+        List<UUID> turnaroundIds = turnaroundByFlightId.values().stream().map(Turnaround::getId).toList();
+        Map<UUID, List<Task>> tasksByTurnaroundId = turnaroundIds.isEmpty() ? Map.of()
+                : taskRepository.findByTurnaroundIdInAndTenantIdOrderBySequenceAsc(turnaroundIds, tenantId).stream()
+                        .collect(Collectors.groupingBy(Task::getTurnaroundId));
+
+        Map<UUID, List<Incident>> incidentsByFlightId = incidentRepository.findByFlightLegIdInAndTenantId(ids, tenantId)
+                .stream().collect(Collectors.groupingBy(Incident::getFlightLegId));
+
+        Map<UUID, StandAssignment> activeStandByFlightId = standAssignmentRepository
+                .findByFlightIdInAndTenantIdAndStatus(ids, tenantId, StandAssignment.STATUS_ACTIVE).stream()
+                .collect(Collectors.toMap(StandAssignment::getFlightId, s -> s));
+
+        Instant now = Instant.now();
+        Map<UUID, RiskView> result = new LinkedHashMap<>();
+        for (FlightLeg flight : flights) {
+            Turnaround turnaround = turnaroundByFlightId.get(flight.getId());
+            List<Task> tasks = turnaround == null ? List.of()
+                    : tasksByTurnaroundId.getOrDefault(turnaround.getId(), List.of());
+            List<Incident> incidents = incidentsByFlightId.getOrDefault(flight.getId(), List.of());
+            StandAssignment standAssignment = activeStandByFlightId.get(flight.getId());
+            RiskAssessment assessment = riskScorer.assess(flight, tasks, incidents, standAssignment, now);
+            result.put(flight.getId(), RiskView.from(assessment));
+        }
+        return ResponseEntity.ok(result);
     }
 }

@@ -1,33 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
-import { fetchFlightRisk, fetchTurnaroundForFlight } from "../api";
 import { RiskBadge } from "./StatusBadges";
+import type { RiskView, TurnaroundView } from "../types";
 
 /**
- * Per-row risk/turnaround fetches reuse the existing single-flight endpoints as-is —
- * fine at this system's current scale (a handful of synthetic flights). This does not
- * scale to hundreds of visible rows without a batch endpoint; flagged in the portal
- * plan as a known future optimization, not built here (out of agreed backend scope).
+ * Pure presentational cells — the caller fetches risk/turnaround data once for the whole
+ * visible set via useFleetRisks/useFleetTurnarounds (one batch request each) and passes
+ * each row's own entry down, rather than every row fetching its own flight's data.
  */
-export function RiskCell({ flightLegId }: { flightLegId: string }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ["flight", flightLegId, "risk"],
-    queryFn: () => fetchFlightRisk(flightLegId),
-  });
-
-  if (isLoading || !data) return <span className="text-xs text-ink-faint">—</span>;
-  return <RiskBadge level={data.level} lowConfidence={data.lowConfidence} />;
+export function RiskCell({ risk, isLoading }: { risk: RiskView | undefined; isLoading: boolean }) {
+  if (isLoading || !risk) return <span className="text-xs text-ink-faint">—</span>;
+  return <RiskBadge level={risk.level} lowConfidence={risk.lowConfidence} />;
 }
 
-export function TurnaroundProgressCell({ flightLegId }: { flightLegId: string }) {
-  const { data } = useQuery({
-    queryKey: ["turnaround", flightLegId],
-    queryFn: () => fetchTurnaroundForFlight(flightLegId),
-  });
+export function TurnaroundProgressCell({ turnaround }: { turnaround: TurnaroundView | undefined }) {
+  if (!turnaround) return <span className="text-xs text-ink-faint">Not started</span>;
 
-  if (!data) return <span className="text-xs text-ink-faint">Not started</span>;
-
-  const total = data.tasks.length;
-  const done = data.tasks.filter((t) => t.status === "COMPLETE").length;
+  const total = turnaround.tasks.length;
+  const done = turnaround.tasks.filter((t) => t.status === "COMPLETE").length;
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
 
   return (

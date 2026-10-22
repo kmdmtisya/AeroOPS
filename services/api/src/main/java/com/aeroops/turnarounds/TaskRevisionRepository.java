@@ -8,4 +8,6 @@ import java.util.UUID;
 public interface TaskRevisionRepository extends JpaRepository<TaskRevision, UUID> {
 
     List<TaskRevision> findByTaskIdAndTenantIdOrderByRecordedAtAsc(UUID taskId, String tenantId);
+
+    List<TaskRevision> findByTaskIdInAndTenantIdOrderByRecordedAtAsc(List<UUID> taskIds, String tenantId);
 }

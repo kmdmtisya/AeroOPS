@@ -7,6 +7,7 @@ import { isStale } from "../format";
 import { useTimeDisplay } from "../timeDisplay";
 import { LifecycleBadge, StaleBadge } from "../components/StatusBadges";
 import { RiskCell, TurnaroundProgressCell } from "../components/FlightRowExtras";
+import { useFleetRisks, useFleetTurnarounds } from "../hooks/useFleetDerivedData";
 import { ErrorState, LoadingState } from "../components/QueryState";
 import type { FlightView } from "../types";
 
@@ -95,6 +96,9 @@ export default function FlightBoard() {
     });
     return sorted;
   }, [flights, lifecycleFilter, sourceFilter, airlineFilter, statusFilter, search, sortKey, sortAsc]);
+
+  const { risksByFlightId, isLoading: risksLoading } = useFleetRisks(visibleFlights);
+  const { turnaroundsByFlightId } = useFleetTurnarounds(visibleFlights);
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortAsc((a) => !a);
@@ -271,10 +275,10 @@ export default function FlightBoard() {
                   <LifecycleBadge lifecycle={flight.lifecycle} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
-                  <TurnaroundProgressCell flightLegId={flight.id} />
+                  <TurnaroundProgressCell turnaround={turnaroundsByFlightId[flight.id]} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
-                  <RiskCell flightLegId={flight.id} />
+                  <RiskCell risk={risksByFlightId[flight.id]} isLoading={risksLoading} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-ink-muted">
                   <div className="flex items-center gap-2">

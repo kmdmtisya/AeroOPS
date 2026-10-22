@@ -20,6 +20,8 @@ public interface FlightLegRepository extends JpaRepository<FlightLeg, UUID> {
 
     Optional<FlightLeg> findByIdAndTenantId(UUID id, String tenantId);
 
+    List<FlightLeg> findByIdInAndTenantId(List<UUID> ids, String tenantId);
+
     Optional<FlightLeg> findByTenantIdAndSourceSystemAndExternalId(
             String tenantId, String sourceSystem, String externalId);
 

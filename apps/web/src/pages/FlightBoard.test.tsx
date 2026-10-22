@@ -54,11 +54,11 @@ describe("FlightBoard", () => {
         if (url.startsWith("/v1/stands/board")) {
           return new Response(JSON.stringify([]), { status: 200 });
         }
-        if (url === `/v1/flights/${sampleFlight.id}/risk`) {
-          return new Response(null, { status: 404 });
+        if (url.startsWith("/v1/risk?")) {
+          return new Response(JSON.stringify({}), { status: 200 });
         }
-        if (url === `/v1/flights/${sampleFlight.id}/turnarounds`) {
-          return new Response(null, { status: 404 });
+        if (url.startsWith("/v1/turnarounds?")) {
+          return new Response(JSON.stringify({}), { status: 200 });
         }
         throw new Error(`Unexpected fetch: ${url}`);
       })

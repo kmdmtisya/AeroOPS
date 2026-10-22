@@ -13,4 +13,6 @@ public interface IncidentRepository extends JpaRepository<Incident, UUID> {
     Optional<Incident> findByIdAndTenantId(UUID id, String tenantId);
 
     List<Incident> findByFlightLegIdAndTenantId(UUID flightLegId, String tenantId);
+
+    List<Incident> findByFlightLegIdInAndTenantId(List<UUID> flightLegIds, String tenantId);
 }
