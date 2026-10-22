@@ -49,7 +49,7 @@ export function OnGroundTile({
               className="flex w-full items-center gap-3 py-2 text-left hover:bg-surface-sunken"
             >
               <span className="w-32 shrink-0">
-                <AirlineBadge carrier={f.carrier} airlineName={f.airlineName} />
+                <AirlineBadge carrier={f.carrier} airlineName={f.airlineName} airlineIata={f.airlineIata} />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm text-ink">
                 {f.aircraftType ?? (

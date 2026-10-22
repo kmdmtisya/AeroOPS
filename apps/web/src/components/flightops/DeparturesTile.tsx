@@ -93,7 +93,7 @@ export function DeparturesTile({
               >
                 <span className="w-14 shrink-0 text-sm text-ink-muted">{formatTime(f.scheduledOffBlock)}</span>
                 <span className="w-32 shrink-0">
-                  <AirlineBadge carrier={f.carrier} airlineName={f.airlineName} />
+                  <AirlineBadge carrier={f.carrier} airlineName={f.airlineName} airlineIata={f.airlineIata} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-accent-strong">
