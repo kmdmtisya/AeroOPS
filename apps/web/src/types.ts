@@ -42,6 +42,37 @@ export interface FlightView {
   diverted: boolean;
 }
 
+// Mirrors com.aeroops.radar.LivePositionView/LivePositionsView — a read-only, on-demand
+// proxy for live aircraft positions (Flightradar24 API), independent of flight_leg/every
+// other feed. See docs/AEROOPS_EXECUTION_PLAN_PHASE9.md.
+export interface LivePositionView {
+  id: string;
+  callsign: string | null;
+  flightNumber: string | null;
+  registration: string | null;
+  aircraftType: string | null;
+  airlineIcao: string | null;
+  lat: number;
+  lon: number;
+  headingDegrees: number | null;
+  altitudeFt: number | null;
+  groundSpeedKt: number | null;
+  verticalSpeedFpm: number | null;
+  originIcao: string | null;
+  destinationIcao: string | null;
+  lastUpdatedAt: string | null;
+  eta: string | null;
+  source: string | null;
+}
+
+export interface LivePositionsView {
+  positions: LivePositionView[];
+  enabled: boolean;
+  hasCredentials: boolean;
+  fetchedAt: string | null;
+  bounds: string | null;
+}
+
 // Mirrors com.aeroops.incidents.IncidentView / CreateIncidentRequest / AssignIncidentRequest.
 export type IncidentStatus = "OPEN" | "ASSIGNED" | "RESOLVED";
 

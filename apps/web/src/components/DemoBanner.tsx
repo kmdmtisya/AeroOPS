@@ -2,6 +2,7 @@ import { FlaskConical, ShieldAlert } from "lucide-react";
 
 const DEV_AUTH_BYPASS_ENABLED = import.meta.env.VITE_DEV_AUTH_BYPASS === "true";
 const FLIGHTAWARE_ENABLED = import.meta.env.VITE_FLIGHTAWARE_ENABLED === "true";
+const FLIGHTRADAR24_FEED_ENABLED = import.meta.env.VITE_FLIGHTRADAR24_FEED_ENABLED === "true";
 
 /** Flight data in this environment may come from either SimulatedFeedScheduler (fully
  * synthetic) or, when explicitly enabled, com.aeroops.feed.opensky (real public ADS-B
@@ -15,7 +16,13 @@ const FLIGHTAWARE_ENABLED = import.meta.env.VITE_FLIGHTAWARE_ENABLED === "true";
  * substitute for checking that field. Must stay visible whenever VITE_DEMO_MODE is true;
  * production mode must never silently fall back to fabricated or unapproved data. */
 export function DemoBanner() {
-  if (!DEV_AUTH_BYPASS_ENABLED && import.meta.env.VITE_DEMO_MODE !== "true" && !FLIGHTAWARE_ENABLED) return null;
+  if (
+    !DEV_AUTH_BYPASS_ENABLED &&
+    import.meta.env.VITE_DEMO_MODE !== "true" &&
+    !FLIGHTAWARE_ENABLED &&
+    !FLIGHTRADAR24_FEED_ENABLED
+  )
+    return null;
 
   return (
     <>
@@ -39,6 +46,15 @@ export function DemoBanner() {
           FlightAware AeroAPI integration is enabled — its airline/aircraft/gate/terminal field
           mapping is a best-effort hypothesis, not yet verified against a real response. See
           docs/AEROOPS_EXECUTION_PLAN_PHASE7.md.
+        </div>
+      )}
+      {FLIGHTRADAR24_FEED_ENABLED && (
+        <div className="flex items-center justify-center gap-2 bg-warning px-3 py-1 text-xs font-medium text-black">
+          <FlaskConical size={14} />
+          Flightradar24 flight-feed integration is enabled — the configured token is Sandbox-tier,
+          so every flight it adds (source FLIGHTRADAR24) is the same fixed example aircraft, not
+          real DXB traffic, and it has no gate/terminal data at all. See
+          docs/AEROOPS_EXECUTION_PLAN_PHASE9.md.
         </div>
       )}
     </>

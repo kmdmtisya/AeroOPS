@@ -10,6 +10,7 @@ import {
   ListChecks,
   Map,
   Plane,
+  Radar,
   Settings,
   Sparkles,
 } from "lucide-react";
@@ -43,6 +44,7 @@ export function Sidebar({
   const items: NavItem[] = [
     { to: "/overview", label: "Operations Overview", icon: <LayoutDashboard size={18} />, visible: true },
     { to: "/live", label: "Live Flight Board", icon: <Activity size={18} />, visible: true },
+    { to: "/radar", label: "Live Aircraft Radar", icon: <Radar size={18} />, visible: true },
     { to: "/flights", label: "Flights", icon: <Plane size={18} />, visible: true },
     { to: "/stands", label: "Gates & Stands", icon: <Grid3x3 size={18} />, visible: true },
     { to: "/turnarounds", label: "Aircraft Turnaround", icon: <ListChecks size={18} />, visible: true },

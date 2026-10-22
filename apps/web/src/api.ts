@@ -10,6 +10,7 @@ import type {
   FlightOpsQueryParams,
   FlightView,
   IncidentView,
+  LivePositionsView,
   RiskView,
   StandAssignmentConflict,
   StandAssignmentView,
@@ -175,6 +176,10 @@ export function fetchFlightAwareStatus(): Promise<FlightAwareStatusView> {
 
 export function triggerFlightAwareSync(): Promise<FlightAwareStatusView> {
   return request("/v1/admin/flightaware/sync", { method: "POST" });
+}
+
+export function fetchLivePositions(): Promise<LivePositionsView> {
+  return request("/v1/live-positions");
 }
 
 export function fetchFlightOpsDashboard(params: FlightOpsQueryParams = {}): Promise<FlightOpsDashboardView> {

@@ -108,3 +108,27 @@ aeroops:
     tenant-id: demo-airport
     actor: demo.controller
     role: controller
+  # Live aircraft-position map (Flightradar24 API) — read-only, on-demand, no persistence,
+  # independent of every other feed above (those write to flight_leg; this never does).
+  # See com.aeroops.radar.Flightradar24Properties's javadoc: the JSON field mapping IS
+  # confirmed against a real response, but the supplied token is Sandbox-tier and returns
+  # fixed example data regardless of `bounds` — re-verify filtering once on a live-data plan.
+  flightradar24:
+    enabled: ${FLIGHTRADAR24_ENABLED:false}
+    api-token: ${FLIGHTRADAR24_API_TOKEN:}
+    bounds: ${FLIGHTRADAR24_BOUNDS:25.35,25.15,55.25,55.45}
+    cache-ttl-ms: ${FLIGHTRADAR24_CACHE_TTL_MS:10000}
+  # THIRD, parallel ProviderFlightRecord source (alongside opensky-feed/flightaware-feed
+  # above) — writes into flight_leg via the same IngestionService path, so flights it
+  # ingests appear on the Flight Board and are eligible for the same manual stand/
+  # incident/turnaround workflows as any other flight. Reuses the flightradar24 block
+  # above for credentials/bounds (one token, two independent toggles — see
+  # com.aeroops.feed.flightradar24.Flightradar24FeedProperties's javadoc). The supplied
+  # token is Sandbox-tier: every flight this ingests is the same fixed example aircraft,
+  # not real DXB traffic, until upgraded to a live-data plan — see
+  # docs/AEROOPS_EXECUTION_PLAN_PHASE9.md.
+  flightradar24-feed:
+    enabled: ${FLIGHTRADAR24_FEED_ENABLED:false}
+    tenant-id: demo-airport
+    source: FLIGHTRADAR24
+    poll-interval-ms: ${FLIGHTRADAR24_FEED_POLL_INTERVAL_MS:60000}

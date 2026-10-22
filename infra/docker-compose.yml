@@ -80,6 +80,15 @@ services:
       FLIGHTAWARE_ENABLED: ${FLIGHTAWARE_ENABLED:-false}
       FLIGHTAWARE_API_KEY: ${FLIGHTAWARE_API_KEY:-}
       FLIGHTAWARE_AIRPORT_ICAO: ${FLIGHTAWARE_AIRPORT_ICAO:-OMDB}
+      # Live aircraft-position map (Flightradar24 API) — see com.aeroops.radar and
+      # docs/AEROOPS_EXECUTION_PLAN_PHASE9.md. Read-only, on-demand, no persistence,
+      # independent of every feed above. Real token only in infra/.env (gitignored).
+      FLIGHTRADAR24_ENABLED: ${FLIGHTRADAR24_ENABLED:-false}
+      FLIGHTRADAR24_API_TOKEN: ${FLIGHTRADAR24_API_TOKEN:-}
+      FLIGHTRADAR24_BOUNDS: ${FLIGHTRADAR24_BOUNDS:-25.35,25.15,55.25,55.45}
+      # Third, parallel flight_leg-writing feed built on the same Flightradar24 credentials
+      # above — see com.aeroops.feed.flightradar24 and docs/AEROOPS_EXECUTION_PLAN_PHASE9.md.
+      FLIGHTRADAR24_FEED_ENABLED: ${FLIGHTRADAR24_FEED_ENABLED:-false}
     ports:
       # Host port 8082 avoids a collision with other local projects already on 8080;
       # the container's internal port stays 8080 (see nginx.conf's proxy_pass to api:8080).
@@ -103,6 +112,7 @@ services:
         # (`docker compose build web`) to take effect, not just `up -d`.
         VITE_DEV_AUTH_BYPASS: ${DEV_AUTH_BYPASS:-false}
         VITE_FLIGHTAWARE_ENABLED: ${FLIGHTAWARE_ENABLED:-false}
+        VITE_FLIGHTRADAR24_FEED_ENABLED: ${FLIGHTRADAR24_FEED_ENABLED:-false}
     ports:
       - "5173:80"
     depends_on:

@@ -9,6 +9,7 @@ import { Header } from "./components/Header";
 import { DemoBanner } from "./components/DemoBanner";
 import Overview from "./pages/Overview";
 import LiveFlightBoard from "./pages/LiveFlightBoard";
+import LiveRadar from "./pages/LiveRadar";
 import FlightBoard from "./pages/FlightBoard";
 import FlightDetail from "./pages/FlightDetail";
 import StandsWorkspace from "./pages/StandsWorkspace";
@@ -82,6 +83,7 @@ export default function AppShell() {
                 <Route path="/" element={<Navigate to="/overview" replace />} />
                 <Route path="/overview" element={<Overview />} />
                 <Route path="/live" element={<LiveFlightBoard />} />
+                <Route path="/radar" element={<LiveRadar />} />
                 <Route path="/flights" element={<FlightBoard />} />
                 <Route path="/flights/:id" element={<FlightDetail />} />
                 <Route path="/stands" element={<StandsWorkspace />} />
