@@ -133,3 +133,17 @@ export function canViewAudit(roles: string[]): boolean {
 export function canAdmin(roles: string[]): boolean {
   return roles.includes("tenant-admin");
 }
+
+/** Propose/approve/cancel an allocation or configure work areas — same role set as
+ * canMutateIncidentsAndStands, named separately so call sites in the resourcing pages read
+ * on their own terms (see docs/AEROOPS_EXECUTION_PLAN_PHASE10.md). */
+export function canManageAllocations(roles: string[]): boolean {
+  return canMutateIncidentsAndStands(roles);
+}
+
+/** Accept/start/pause/resume/complete/record-actual/no-show on an allocation — widened to
+ * include handler, matching the backend's own per-action role gating for execution-type
+ * allocation transitions. */
+export function canOperateAllocations(roles: string[]): boolean {
+  return canCompleteTasks(roles);
+}

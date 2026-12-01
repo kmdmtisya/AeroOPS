@@ -84,4 +84,32 @@ class RiskControllerTest {
                 .andExpect(jsonPath("$.level").value("HIGH"))
                 .andExpect(jsonPath("$.reasons[0].field").value("onBlock"));
     }
+
+    /**
+     * Regression test for a real bug found live: a class-level {@code @RequestMapping}
+     * previously sat on this controller, and since this batch endpoint's own
+     * {@code @GetMapping("/v1/risk")} always gets concatenated onto that prefix by Spring
+     * MVC (regardless of its own leading "/"), the endpoint actually in service was
+     * {@code /v1/flights/v1/risk} — never {@code /v1/risk}, which the frontend's
+     * {@code fetchRiskBatch} has always called. No test exercised the batch endpoint at all
+     * before this one, so nothing caught it; the frontend silently got a 403/404 and fell
+     * back to an empty risk map on every page load.
+     */
+    @Test
+    void batchEndpoint_isReachableAtItsDocumentedPath_withNoFilter() throws Exception {
+        mockMvc.perform(get("/v1/risk")
+                        .with(jwt().jwt(builder -> builder.claim("tenant_id", TENANT))
+                                .authorities(new SimpleGrantedAuthority("ROLE_VIEWER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$." + flightLegId).exists());
+    }
+
+    @Test
+    void batchEndpoint_isReachableAtItsDocumentedPath_withFlightIdsFilter() throws Exception {
+        mockMvc.perform(get("/v1/risk").param("flightIds", flightLegId.toString())
+                        .with(jwt().jwt(builder -> builder.claim("tenant_id", TENANT))
+                                .authorities(new SimpleGrantedAuthority("ROLE_VIEWER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$." + flightLegId + ".level").value("HIGH"));
+    }
 }

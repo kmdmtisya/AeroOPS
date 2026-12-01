@@ -46,6 +46,12 @@ aeroops:
   # only via an explicit env var — never on by default even in dev.
   dev-auth-bypass:
     enabled: false
+  # Terminal Work Areas & Aircraft Resource Allocation (Phase 10) — labelled example
+  # resources/pool/requirement-template fixtures, never a real staffing standard. Off here
+  # (base config); only the "dev" profile block below may turn it on, and only via an
+  # explicit env var — see docs/AEROOPS_EXECUTION_PLAN_PHASE10.md.
+  workforce:
+    demo-fixtures-enabled: false
 ---
 spring:
   config:
@@ -108,6 +114,9 @@ aeroops:
     tenant-id: demo-airport
     actor: demo.controller
     role: controller
+  workforce:
+    demo-fixtures-enabled: ${WORKFORCE_DEMO_FIXTURES_ENABLED:true}
+    demo-tenant-id: demo-airport
   # Live aircraft-position map (Flightradar24 API) — read-only, on-demand, no persistence,
   # independent of every other feed above (those write to flight_leg; this never does).
   # See com.aeroops.radar.Flightradar24Properties's javadoc: the JSON field mapping IS

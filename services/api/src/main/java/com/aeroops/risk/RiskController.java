@@ -15,7 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
@@ -31,9 +30,19 @@ import java.util.stream.Collectors;
  * from {@link TenantContext}, never a request parameter or path segment — same rule as
  * {@link com.aeroops.flights.FlightController}. No @PreAuthorize restriction: read-only,
  * same as the other GET endpoints in this codebase.
+ *
+ * <p>Deliberately no class-level {@code @RequestMapping}: this class's two endpoints don't
+ * share one path prefix ({@code /v1/flights/{id}/risk} vs {@code /v1/risk}), and Spring MVC
+ * always concatenates a class-level prefix onto every method path regardless of whether the
+ * method path itself starts with "/" — a class-level {@code @RequestMapping("/v1/flights")}
+ * previously silently mapped the batch endpoint to {@code /v1/flights/v1/risk} instead of
+ * {@code /v1/risk}, which no test ever exercised and the frontend's {@code fetchRiskBatch}
+ * never actually reached (found live, once a larger flight count made the frontend fall
+ * back to calling the bare endpoint directly). Every method below now states its own full
+ * path instead, matching the convention most other controllers in this codebase already use
+ * (e.g. {@code StandAssignmentController}, {@code TurnaroundController}).
  */
 @RestController
-@RequestMapping("/v1/flights")
 public class RiskController {
 
     private final FlightLegRepository flightLegRepository;
@@ -57,7 +66,7 @@ public class RiskController {
         this.riskScorer = new RiskScorer(riskThresholdsProperties);
     }
 
-    @GetMapping("/{id}/risk")
+    @GetMapping("/v1/flights/{id}/risk")
     public ResponseEntity<RiskView> risk(@PathVariable UUID id) {
         String tenantId = TenantContext.get();
         Optional<FlightLeg> flight = flightLegRepository.findByIdAndTenantId(id, tenantId);

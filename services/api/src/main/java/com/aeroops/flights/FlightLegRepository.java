@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,4 +37,9 @@ public interface FlightLegRepository extends JpaRepository<FlightLeg, UUID> {
     @Query("select distinct f.aircraftRegistration from FlightLeg f " +
             "where f.tenantId = :tenantId and f.aircraftRegistration is not null")
     List<String> findDistinctAircraftRegistrationsByTenantId(@Param("tenantId") String tenantId);
+
+    /** Used by TerminalResourceController to find the visit set for one terminal/day —
+     * terminal filtering (origin OR destination) is done in memory by the caller, same
+     * "filter the day's set in memory" convention as the dashboard query above. */
+    List<FlightLeg> findByTenantIdAndServiceDate(String tenantId, LocalDate serviceDate);
 }

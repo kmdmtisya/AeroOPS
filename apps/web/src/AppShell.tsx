@@ -18,6 +18,10 @@ import IncidentList from "./pages/IncidentList";
 import Analytics from "./pages/Analytics";
 import Copilot from "./pages/Copilot";
 import Administration from "./pages/Administration";
+import WorkAreaAdministration from "./pages/WorkAreaAdministration";
+import AircraftResourceBoard from "./pages/AircraftResourceBoard";
+import VisitResourceDetail from "./pages/VisitResourceDetail";
+import TerminalResourceDashboard from "./pages/TerminalResourceDashboard";
 import Roadmap from "./pages/Roadmap";
 
 const SIDEBAR_STORAGE_KEY = "aeroops-sidebar-collapsed";
@@ -93,6 +97,10 @@ export default function AppShell() {
                 <Route path="/analytics" element={<Analytics />} />
                 <Route path="/copilot" element={<Copilot />} />
                 <Route path="/admin" element={<Administration />} />
+                <Route path="/admin/work-areas" element={<WorkAreaAdministration />} />
+                <Route path="/resources" element={<AircraftResourceBoard />} />
+                <Route path="/resources/visits/:flightLegId" element={<VisitResourceDetail />} />
+                <Route path="/resources/terminal-dashboard" element={<TerminalResourceDashboard />} />
                 <Route path="/roadmap" element={<Roadmap />} />
               </Routes>
             </main>

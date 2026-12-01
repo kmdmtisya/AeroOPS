@@ -13,6 +13,7 @@ import {
   Radar,
   Settings,
   Sparkles,
+  Wrench,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -50,8 +51,11 @@ export function Sidebar({
     { to: "/turnarounds", label: "Aircraft Turnaround", icon: <ListChecks size={18} />, visible: true },
     { to: "/incidents", label: "Incidents & Exceptions", icon: <AlertTriangle size={18} />, visible: true },
     { to: "/analytics", label: "Analytics & Reports", icon: <BarChart3 size={18} />, visible: true },
+    { to: "/resources", label: "Aircraft Resource Board", icon: <Wrench size={18} />, visible: true },
+    { to: "/resources/terminal-dashboard", label: "Terminal Resource Dashboard", icon: <BarChart3 size={18} />, visible: true },
     { to: "/copilot", label: "AI Operations Copilot", icon: <Sparkles size={18} />, visible: true },
     { to: "/admin", label: "Administration", icon: <Settings size={18} />, visible: isAdmin },
+    { to: "/admin/work-areas", label: "Work Area Configuration", icon: <Settings size={18} />, visible: isAdmin },
     { to: "/roadmap", label: "Roadmap", icon: <Map size={18} />, visible: true },
   ];
 

@@ -64,16 +64,23 @@ public class TurnaroundController {
      * per-flight fan-out the frontend used to issue for every visible flight (see
      * docs/AEROOPS_EXECUTION_PLAN_PHASE6.md Step 6.7's "Known consequence" note). A flight
      * with no turnaround is simply absent from the result map (same "404 means none" meaning
-     * as the single-flight endpoint, just without an actual per-flight 404).
+     * as the single-flight endpoint, just without an actual per-flight 404). With no
+     * {@code flightIds} given, loads every turnaround in the tenant — same convention as
+     * {@code RiskController.riskBatch} and {@code FlightOpsMetricsService}'s own
+     * full-tenant-load default (an explicit empty list, as opposed to an omitted param,
+     * still short-circuits to empty — a caller that genuinely has zero flights should not
+     * receive every other flight's turnaround back).
      */
     @GetMapping("/v1/turnarounds")
     public ResponseEntity<Map<UUID, TurnaroundView>> batchByFlight(
             @RequestParam(required = false) List<UUID> flightIds) {
-        if (flightIds == null || flightIds.isEmpty()) {
+        if (flightIds != null && flightIds.isEmpty()) {
             return ResponseEntity.ok(Map.of());
         }
         String tenantId = TenantContext.get();
-        List<Turnaround> turnarounds = turnaroundRepository.findByFlightIdInAndTenantId(flightIds, tenantId);
+        List<Turnaround> turnarounds = (flightIds == null)
+                ? turnaroundRepository.findByTenantId(tenantId)
+                : turnaroundRepository.findByFlightIdInAndTenantId(flightIds, tenantId);
         if (turnarounds.isEmpty()) {
             return ResponseEntity.ok(Map.of());
         }

@@ -105,6 +105,18 @@ A new, purpose-built dashboard (`/live` in the web portal) implements this docum
 
 City/country names shown on this dashboard come from a small, static reference table shipped with the application (not a live lookup service) — a code outside that table still appears, labelled "City not available," never a guessed name.
 
+## 7d. Terminal Work Areas & Aircraft Resource Allocation (Phase 10)
+
+A new capability lets an authorized controller answer, for a selected aircraft visit: which work areas supported it, how many people/equipment units were required, assigned and actually deployed, and where shortages or conflicts occurred — see `docs/AEROOPS_EXECUTION_PLAN_PHASE10.md` for the engineering detail and `docs/enhancements/AEROOPS_WORKAREA_RESOURCE_ALLOCATION.md` for the full business specification this phase implements.
+
+A 33-code work-area master catalogue (`CHKIN`, `RAMP`, `CLC _ LOADCONTROL`, etc.) is seeded verbatim from the business's own supplied list; **most display labels remain explicitly unverified business vocabulary**, never promoted to "confirmed" by this phase. Each master can be enabled at one or more real terminals, as a shared/centralized instance, or as an off-airport instance — functional configuration kept deliberately separate from the physical airport→terminal→stand hierarchy already modeled by `Stand`/`StandAssignment`, which this phase reuses rather than duplicating.
+
+Resource allocation distinguishes **named** (a specific person/equipment identity) from **pooled** (a homogeneous quantity drawn from shared capacity) commitments, with a guarded workflow (propose→approve→accept→start→complete, plus cancel/no-show) and a server-side-enforced rule that replacing pool units with named people never double-counts total staffing. **Actual deployment** — recorded separately from the workflow status — is the authoritative source for staff-hours and on-duty-count KPIs; missing evidence is reported as incomplete, never fabricated as zero.
+
+**A real concurrency guarantee, not just a best-effort check:** two controllers proposing the same person against two overlapping windows at the same instant — only one can ever succeed, enforced by a database-level row lock taken before the conflict check, not an application-level race that could lose under real load.
+
+**What stays unverified, by design:** real terminal-to-work-area mappings beyond what this tenant's own stand data already shows, confirmed meanings for the catalogue's "Confirm meaning" codes, any real staffing-standard (every requirement template shipped is a clearly labelled example, never "this is how many people a flight actually needs"), a real roster/workforce feed, and attendance-evidence sources. These are configuration gaps for a local owner to close, not reasons the code framework was withheld.
+
 ## 8. Outcomes and measures
 
 | Outcome | Pilot measure | Initial target or decision rule |

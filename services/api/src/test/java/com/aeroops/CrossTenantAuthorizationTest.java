@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -165,6 +166,23 @@ class CrossTenantAuthorizationTest {
     }
 
     @Test
+    void visitResources_asOtherTenant_returnsNotFound() throws Exception {
+        mockMvc.perform(get("/v1/visits/{flightLegId}/resources", tenantBFlightId).with(tenantAViewer()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void approveAllocation_asOtherTenant_returnsNotFound() throws Exception {
+        UUID masterId = seedWorkAreaMaster();
+        UUID instanceId = seedWorkAreaInstance(TENANT_B, masterId);
+        UUID visitId = seedAircraftVisit(TENANT_B, tenantBFlightId);
+        UUID allocationId = seedAllocation(TENANT_B, visitId, instanceId);
+
+        mockMvc.perform(post("/v1/visits/allocations/{id}/approve", allocationId).with(tenantAController()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void flightOpsDashboard_asOtherTenant_neverCountsTenantBsFlights() throws Exception {
         // Tenant A has zero flights of its own, but tenant B (seeded in @BeforeEach) has
         // two. If tenant scoping on the new aggregate endpoint ever regressed to a global
@@ -244,6 +262,64 @@ class CrossTenantAuthorizationTest {
                 .setParameter(1, id)
                 .setParameter(2, tenantId)
                 .setParameter(3, flightLegId)
+                .executeUpdate();
+        return id;
+    }
+
+    // --- Terminal Work Areas & Aircraft Resource Allocation (Phase 10) seed helpers ---
+
+    private UUID seedWorkAreaMaster() {
+        UUID id = UUID.randomUUID();
+        entityManager.createNativeQuery(
+                "INSERT INTO work_area_master (id, source_code, display_label, description_status, active) " +
+                        "VALUES (?1, ?2, 'Ramp (xtenant-test)', 'UNVERIFIED', true)")
+                .setParameter(1, id)
+                .setParameter(2, "RAMP-XTEST-" + id)
+                .executeUpdate();
+        return id;
+    }
+
+    private UUID seedWorkAreaInstance(String tenantId, UUID masterId) {
+        UUID id = UUID.randomUUID();
+        entityManager.createNativeQuery(
+                "INSERT INTO work_area_instance (id, tenant_id, master_id, scope, terminal, active) " +
+                        "VALUES (?1, ?2, ?3, 'TERMINAL', 'T1', true)")
+                .setParameter(1, id)
+                .setParameter(2, tenantId)
+                .setParameter(3, masterId)
+                .executeUpdate();
+        return id;
+    }
+
+    private UUID seedAircraftVisit(String tenantId, UUID flightLegId) {
+        UUID id = UUID.randomUUID();
+        entityManager.createNativeQuery(
+                "INSERT INTO aircraft_visit (id, tenant_id, flight_leg_id, lifecycle) " +
+                        "VALUES (?1, ?2, ?3, 'OPEN')")
+                .setParameter(1, id)
+                .setParameter(2, tenantId)
+                .setParameter(3, flightLegId)
+                .executeUpdate();
+        return id;
+    }
+
+    private UUID seedAllocation(String tenantId, UUID visitId, UUID workAreaInstanceId) {
+        UUID id = UUID.randomUUID();
+        Instant now = Instant.now();
+        // resource_id deliberately left null (column is nullable) — this test only needs a
+        // valid, owned allocation row to probe the approve endpoint's tenant scoping, not a
+        // fully-wired named allocation. Window bounds are computed in Java and bound as
+        // parameters (not SQL date arithmetic), matching this file's own convention.
+        entityManager.createNativeQuery(
+                "INSERT INTO allocation (id, tenant_id, visit_id, work_area_instance_id, mode, " +
+                        "window_start, window_end, service_location, status, version) " +
+                        "VALUES (?1, ?2, ?3, ?4, 'NAMED', ?5, ?6, 'AT_STAND', 'PROPOSED', 0)")
+                .setParameter(1, id)
+                .setParameter(2, tenantId)
+                .setParameter(3, visitId)
+                .setParameter(4, workAreaInstanceId)
+                .setParameter(5, now)
+                .setParameter(6, now.plusSeconds(1800))
                 .executeUpdate();
         return id;
     }

@@ -347,3 +347,254 @@ export interface FlightOpsQueryParams {
   city?: string;
   status?: FlightOpsStatusFilter;
 }
+
+
+// --- Terminal Work Areas & Aircraft Resource Allocation (Phase 10) ---
+// Mirrors com.aeroops.workarea / com.aeroops.resourcing on the API side. See
+// docs/AEROOPS_EXECUTION_PLAN_PHASE10.md. Most work-area display labels/meanings remain
+// UNVERIFIED business vocabulary — render descriptionStatus visibly, never imply more
+// certainty than the backend actually has.
+
+export interface WorkAreaMasterView {
+  id: string;
+  sourceCode: string;
+  displayLabel: string;
+  aliases: string | null;
+  descriptionStatus: "PROPOSED" | "UNVERIFIED" | "CONFIRMED";
+  active: boolean;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+}
+
+export interface WorkAreaCapabilityView {
+  id: string;
+  roleOrType: string;
+  resourceKind: "PERSON" | "EQUIPMENT";
+  serviceMode: string | null;
+}
+
+export interface WorkAreaInstanceView {
+  id: string;
+  masterId: string;
+  sourceCode: string;
+  displayLabel: string;
+  scope: "TERMINAL" | "SHARED" | "OFF_AIRPORT";
+  terminal: string | null;
+  organization: string | null;
+  serviceMode: string | null;
+  active: boolean;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  capabilities: WorkAreaCapabilityView[];
+}
+
+export interface CreateWorkAreaInstanceRequest {
+  sourceCode: string;
+  scope: "TERMINAL" | "SHARED" | "OFF_AIRPORT";
+  terminal?: string | null;
+  organization?: string | null;
+  serviceMode?: string | null;
+}
+
+export interface WorkAreaImportRowResult {
+  rowNumber: number;
+  sourceCode: string | null;
+  scope: string | null;
+  terminal: string | null;
+  organization: string | null;
+  serviceMode: string | null;
+  error: string | null;
+  wouldCreate: boolean;
+}
+
+export interface WorkAreaImportResult {
+  applied: boolean;
+  created: number;
+  unchanged: number;
+  errorCount: number;
+  rows: WorkAreaImportRowResult[];
+}
+
+export type AllocationMode = "NAMED" | "POOL";
+export type ServiceLocation = "AT_STAND" | "AT_GATE" | "TERMINAL" | "CENTRALIZED" | "OFF_AIRPORT";
+export type AllocationStatus =
+  | "DRAFT"
+  | "PROPOSED"
+  | "APPROVED"
+  | "ACCEPTED"
+  | "IN_PROGRESS"
+  | "PAUSED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export interface RequirementView {
+  id: string;
+  workAreaInstanceId: string;
+  roleOrType: string;
+  quantity: number;
+  windowStart: string;
+  windowEnd: string;
+  templateVersion: number | null;
+}
+
+export interface AllocationView {
+  id: string;
+  visitId: string;
+  requirementId: string | null;
+  workAreaInstanceId: string;
+  roleOrType: string | null;
+  mode: AllocationMode;
+  resourceId: string | null;
+  resourceName: string | null;
+  poolId: string | null;
+  poolQuantity: number | null;
+  fulfillsPoolAllocationId: string | null;
+  windowStart: string;
+  windowEnd: string;
+  serviceLocation: ServiceLocation;
+  status: AllocationStatus;
+  owner: string | null;
+  cancelReason: string | null;
+  version: number;
+}
+
+export interface ProposeAllocationRequest {
+  requirementId?: string | null;
+  workAreaInstanceId: string;
+  mode: AllocationMode;
+  resourceId?: string | null;
+  fulfillsPoolAllocationId?: string | null;
+  poolId?: string | null;
+  poolQuantity?: number | null;
+  windowStart: string;
+  windowEnd: string;
+  serviceLocation: ServiceLocation;
+}
+
+export interface AllocationConflictBody {
+  reason: string;
+  conflicting: AllocationView[];
+}
+
+export interface ActualDeploymentSegmentView {
+  id: string;
+  allocationId: string;
+  actualStart: string;
+  actualEnd: string | null;
+  ongoing: boolean;
+  confirmationSource: string;
+  serviceLocation: ServiceLocation;
+  standAssignmentId: string | null;
+  unattributed: boolean;
+}
+
+export interface RecordActualSegmentRequest {
+  actualStart: string;
+  actualEnd?: string | null;
+  confirmationSource: string;
+  serviceLocation: ServiceLocation;
+  standAssignmentId?: string | null;
+}
+
+export interface WorkAreaMetricsView {
+  workAreaInstanceId: string;
+  roleOrType: string;
+  required: number;
+  assigned: number;
+  actual: number;
+  coveragePercent: number | null;
+  shortfall: number;
+}
+
+export interface VisitAggregateMetricsView {
+  windowStart: string;
+  windowEnd: string;
+  asOf: string;
+  distinctPeopleCount: number;
+  staffHours: number;
+  provisional: boolean;
+  namedEquipmentUnitsByType: Record<string, number>;
+  actualStaffingCompletenessPercent: number | null;
+}
+
+export interface VisitResourceView {
+  visitId: string;
+  flightLegId: string;
+  pairingId: string | null;
+  aircraftRegistration: string | null;
+  lifecycle: "OPEN" | "CLOSED";
+  needsImpactReview: boolean;
+  standHistory: StandAssignmentView[];
+  requirements: RequirementView[];
+  allocations: AllocationView[];
+  actualSegments: ActualDeploymentSegmentView[];
+  metricsByWorkArea: WorkAreaMetricsView[];
+  aggregate: VisitAggregateMetricsView;
+  asOf: string;
+}
+
+export interface GenerateRequirementsResult {
+  created: RequirementView[];
+  skippedTemplates: string[];
+}
+
+export interface HourlyDemandCapacityPointView {
+  hourStart: string;
+  requiredCount: number;
+  assignedCount: number;
+}
+
+export interface RankedAtRiskVisitView {
+  flightLegId: string;
+  visitId: string;
+  totalShortfall: number;
+  needsImpactReview: boolean;
+}
+
+/** One aircraft visit's required/assigned/actual/shortfall for one specific work area/role —
+ * the drill-down row behind a terminal tile's work-area dropdown. */
+export interface WorkAreaVisitEntryView {
+  workAreaInstanceId: string;
+  visitId: string;
+  flightLegId: string;
+  roleOrType: string;
+  required: number;
+  assigned: number;
+  actual: number;
+  shortfall: number;
+}
+
+export interface TerminalResourceSummaryView {
+  terminal: string;
+  date: string;
+  asOf: string;
+  byWorkArea: WorkAreaMetricsView[];
+  hourlySeries: HourlyDemandCapacityPointView[];
+  atRiskVisits: RankedAtRiskVisitView[];
+  namedEquipmentUnitsByType: Record<string, number>;
+  /** Keyed by work-area-instance id. */
+  visitsByWorkArea: Record<string, WorkAreaVisitEntryView[]>;
+}
+
+
+export interface ResourceView {
+  id: string;
+  kind: "PERSON" | "EQUIPMENT";
+  organization: string | null;
+  roleOrType: string;
+  displayName: string;
+  qualifications: string | null;
+  qualificationExpiry: string | null;
+  homeWorkAreaInstanceId: string | null;
+  active: boolean;
+}
+
+export interface ResourcePoolView {
+  id: string;
+  workAreaInstanceId: string;
+  roleOrType: string;
+  capacity: number;
+  availabilityStart: string;
+  availabilityEnd: string;
+}
