@@ -37,3 +37,6 @@ infra/backups/
 # Local corporate TLS-inspection CA certs, needed only to build behind this
 # network's proxy — see services/api/certs/README.md. Never commit these.
 services/api/certs/*.crt
+
+# Playwright MCP debug output (console logs, page snapshots) from interactive testing
+.playwright-mcp/
